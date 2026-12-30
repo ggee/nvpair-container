@@ -5,8 +5,10 @@ import json
 import os
 from pathlib import Path
 import socket
+import sys
 import tempfile
 import threading
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
@@ -25,13 +27,16 @@ def load(name):
 
 supervisor = load("supervisor")
 fetch = load("fetch")
+with patch.dict(sys.modules, {"supervisor": supervisor}):
+    admin = load("admin")
 
 
 class HealthTests(unittest.TestCase):
     def setUp(self):
         self.environment = patch.dict(os.environ, {
             "PAIR_REQUIRE_OLLAMA": "true", "PAIR_OLLAMA_PORT": "11434",
-            "PAIR_EXPECT_PROXY_PORT": "11435",
+            "PAIR_EXPECT_PROXY_PORT": "11435", "PAIR_ENABLE_LLAMACPP": "false",
+            "PAIR_EXPECT_LLAMACPP_PROXY_PORT": "8080",
         })
         self.environment.start()
         self.addCleanup(self.environment.stop)
@@ -70,6 +75,33 @@ class HealthTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     supervisor.health()
 
+    def test_llamacpp_facade_is_opt_in_and_checks_running_engine(self):
+        self.assertEqual(supervisor.proxy_engines(), ["ollama"])
+        with patch.dict(os.environ, {"PAIR_ENABLE_LLAMACPP": "true", "PAIR_REQUIRE_OLLAMA": "false"}):
+            self.assertEqual(supervisor.proxy_engines(), ["ollama", "llamacpp"])
+            for status, ready in (
+                ({"installed": False}, True),
+                ({"running": True, "healthy": False}, False),
+                ({"enabled": True, "running": False}, False),
+            ):
+                with self.subTest(status=status):
+                    replies = [{"pong": True}, {"ready": True, "port": 11435},
+                               {"ready": True, "port": 8080}, status]
+                    with patch.object(supervisor, "checked_rpc", side_effect=replies) as rpc:
+                        if ready:
+                            supervisor.health()
+                        else:
+                            with self.assertRaisesRegex(RuntimeError, "llama.cpp router"):
+                                supervisor.health()
+                        self.assertEqual(rpc.call_args.args, ("engine:status", {"engine": "llamacpp"}))
+
+    def test_llamacpp_wrong_proxy_port_fails(self):
+        with patch.dict(os.environ, {"PAIR_ENABLE_LLAMACPP": "true", "PAIR_REQUIRE_OLLAMA": "false"}):
+            replies = [{"pong": True}, {"ready": True, "port": 11435}, {"ready": True, "port": 8082}]
+            with patch.object(supervisor, "checked_rpc", side_effect=replies):
+                with self.assertRaisesRegex(RuntimeError, "llamacpp proxy.*8080"):
+                    supervisor.health()
+
     def test_initialize_preserves_settings(self):
         with tempfile.TemporaryDirectory() as directory:
             with patch.dict(os.environ, {"XDG_CONFIG_HOME": directory}):
@@ -81,7 +113,9 @@ class HealthTests(unittest.TestCase):
                 self.assertEqual(json.loads(settings.read_text())["existing"], "preserved")
 
     def test_invalid_configuration(self):
-        for key, value in (("PAIR_REQUIRE_OLLAMA", "typo"), ("PAIR_OLLAMA_PORT", "0"), ("PAIR_EXPECT_PROXY_PORT", "65536")):
+        for key, value in (("PAIR_REQUIRE_OLLAMA", "typo"), ("PAIR_OLLAMA_PORT", "0"),
+                           ("PAIR_EXPECT_PROXY_PORT", "65536"), ("PAIR_ENABLE_LLAMACPP", "yes"),
+                           ("PAIR_EXPECT_LLAMACPP_PROXY_PORT", "-1")):
             with self.subTest(key=key), patch.dict(os.environ, {key: value}):
                 with self.assertRaises(ValueError):
                     supervisor.initialize()
@@ -114,6 +148,18 @@ class ArchiveTests(unittest.TestCase):
 
 
 class AdministrationTests(unittest.TestCase):
+    def test_llamacpp_pull_requires_a_cached_model(self):
+        model = "example/model:Q4_K_M"
+        with patch.dict(os.environ, {"PAIR_ENABLE_LLAMACPP": "true"}):
+            with patch.object(admin, "checked_rpc", side_effect=[{"success": True}, {"data": []}]):
+                with self.assertRaisesRegex(RuntimeError, "model cache"):
+                    admin.llamacpp_command(SimpleNamespace(operation="pull", model=model), None)
+            inventory = {"data": [{"id": model, "status": {"value": "unloaded"}}]}
+            with patch.object(admin, "checked_rpc", side_effect=[{"success": True}, inventory]):
+                with patch("sys.stdout", new_callable=io.StringIO) as output:
+                    admin.llamacpp_command(SimpleNamespace(operation="pull", model=model), None)
+                self.assertEqual(json.loads(output.getvalue()), {"success": True})
+
     def test_unix_rpc_round_trip_and_error(self):
         with tempfile.TemporaryDirectory() as directory:
             address = str(Path(directory) / "control.sock")
@@ -147,6 +193,8 @@ class AdministrationTests(unittest.TestCase):
         configs = {c.attrib["Target"]: c.text for c in root.findall("Config")}
         self.assertEqual(configs["NVIDIA_DRIVER_CAPABILITIES"], "utility")
         self.assertEqual(configs["NVIDIA_VISIBLE_DEVICES"], "void")
+        self.assertEqual(configs["PAIR_ENABLE_LLAMACPP"], "false")
+        self.assertEqual(configs["PAIR_EXPECT_LLAMACPP_PROXY_PORT"], "8080")
         self.assertEqual(configs["/storage"], "/mnt/user/nvpair")
 
 

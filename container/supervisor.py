@@ -16,6 +16,16 @@ import sys
 import threading
 
 SOCKET = "/state/control.sock"
+LLAMACPP_DOWNLOAD_TIMEOUT = 7200
+
+
+def broker_timeout(method, params):
+    if isinstance(params, dict) and params.get("engine") == "llamacpp" and (
+        method == "engine:install"
+        or (method == "engine:action" and params.get("action") == "pull_model")
+    ):
+        return LLAMACPP_DOWNLOAD_TIMEOUT
+    return 110
 
 
 def rpc(method, params=None, timeout=100):
@@ -33,11 +43,29 @@ def checked_rpc(method, params=None, timeout=100):
     return response["result"]
 
 
-def require_ollama():
-    value = os.environ.get("PAIR_REQUIRE_OLLAMA", "true").lower()
+def env_flag(name, default):
+    value = os.environ.get(name, default).lower()
     if value not in ("true", "false"):
-        raise ValueError("PAIR_REQUIRE_OLLAMA must be true or false")
+        raise ValueError(f"{name} must be true or false")
     return value == "true"
+
+
+def require_ollama():
+    return env_flag("PAIR_REQUIRE_OLLAMA", "true")
+
+
+def proxy_engines():
+    engines = ["ollama"]
+    if env_flag("PAIR_ENABLE_LLAMACPP", "false"):
+        engines.append("llamacpp")
+    return engines
+
+
+def check_proxy(engine, key, default):
+    proxy = checked_rpc(f"{engine}-proxy:get-status", timeout=5)
+    port = int(os.environ.get(key, default))
+    if not proxy.get("ready") or (port and proxy.get("port") != port):
+        raise RuntimeError(f"{engine} proxy not ready on expected port {port or 'auto'}")
 
 
 def health():
@@ -48,16 +76,21 @@ def health():
         port = int(os.environ.get("PAIR_OLLAMA_PORT", "11434"))
         if not (status.get("healthy") and status.get("running") and status.get("port") == port):
             raise RuntimeError(f"local Ollama not healthy on port {port}")
-    proxy = checked_rpc("ollama-proxy:get-status", timeout=5)
-    port = int(os.environ.get("PAIR_EXPECT_PROXY_PORT", "11435"))
-    if not proxy.get("ready") or (port and proxy.get("port") != port):
-        raise RuntimeError(f"PAIR proxy not ready on expected port {port or 'auto'}")
+    check_proxy("ollama", "PAIR_EXPECT_PROXY_PORT", "11435")
+    if "llamacpp" in proxy_engines():
+        check_proxy("llamacpp", "PAIR_EXPECT_LLAMACPP_PROXY_PORT", "8080")
+        status = checked_rpc("engine:status", {"engine": "llamacpp"}, timeout=5)
+        # Allow first-time installation and deliberate stops while keeping the proxy usable.
+        if (status.get("enabled") or status.get("running")) and not status.get("healthy"):
+            raise RuntimeError("local llama.cpp router is unhealthy")
 
 
 def initialize():
     # Fail early on invalid settings, without launching the upstream workers.
     require_ollama()
-    for key, default in (("PAIR_OLLAMA_PORT", "11434"), ("PAIR_EXPECT_PROXY_PORT", "11435")):
+    proxy_engines()
+    for key, default in (("PAIR_OLLAMA_PORT", "11434"), ("PAIR_EXPECT_PROXY_PORT", "11435"),
+                         ("PAIR_EXPECT_LLAMACPP_PROXY_PORT", "8080")):
         port = int(os.environ.get(key, default))
         if not (0 <= port <= 65535) or (key == "PAIR_OLLAMA_PORT" and port == 0):
             raise ValueError(f"invalid {key}")
@@ -76,7 +109,7 @@ def serve():
     os.umask(0o077)
     initialize()
     broker = subprocess.Popen(
-        ["./nvpair-ui-broker", "--proxy-engines", "ollama"],
+        ["./nvpair-ui-broker", "--proxy-engines", ",".join(proxy_engines())],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1,
     )
     pending, events = {}, collections.deque(maxlen=500)
@@ -116,7 +149,7 @@ def serve():
                     pending[ident] = ready, result
                     broker.stdin.write(json.dumps({"jsonrpc": "2.0", "id": ident, **request}) + "\n")
                     broker.stdin.flush()
-                ready.wait(110)
+                ready.wait(broker_timeout(request["method"], request.get("params") or {}))
                 with lock:
                     pending.pop(ident, None)
                 response = result[0] if result else {"error": "RPC timed out"}

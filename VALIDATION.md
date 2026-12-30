@@ -104,3 +104,23 @@ local only; no image was published and no host service was deployed.
   host services were deployed. Tests used Python probes and marker files;
   Unraid bind mounts, llama.cpp installation/inference, GPU access, and full PAIR
   startup/pairing remain unvalidated.
+
+## Opt-in PAIR-managed llama.cpp — 2026-12-30
+
+- All 24 Python tests passed. Validated the base and all three Compose
+  overrides, the combined llama.cpp CUDA and external-storage configuration,
+  and the Unraid XML.
+- Built the Linux/amd64 image locally with Docker Desktop. On a disposable
+  network with no published ports, PAIR installed its pinned b11146 server and
+  CUDA 12.8 archives into `/storage` and started a healthy router on loopback
+  port 8081 behind the facade on port 8080. The CPU backend loaded with
+  `libgomp1` on the slim base.
+- With the same verified server binary and fresh disposable volumes, the
+  final wrapper rejected an unavailable model and downloaded and listed
+  SmolLM2-135M-Instruct Q4_K_M. The OpenAI-compatible facade streamed real CPU
+  inference before and after container recreation. The engine and model files
+  persisted under `/storage`, and explicit stop and start worked through the
+  existing broker. The health check accepted an intentional stop.
+- CUDA offload, cross-node inference, and Unraid host behavior remain to be
+  validated. The test machine had no NVIDIA GPU. The disposable containers,
+  volumes, and networks were removed.
