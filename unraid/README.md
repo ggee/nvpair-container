@@ -1,12 +1,12 @@
 # Unraid deployment
 
-The template references `greggee/nvpair-container:1.0.0-2` (PAIR 1.0.0,
-wrapper revision 2). It must be built locally or published to Docker Hub before
-use; changing the template does not publish an image. Start with
+The template references `greggee/nvpair-container:1.2.0-alpha1` (the first alpha
+of the wrapper for PAIR 1.2.0). Build it with `./build.sh` and load it on Unraid, or pull
+the tag once published. For a new installation, start with
 a fresh node identity and a unique hostname such as `PAIR-UNRAID`.
 
 The template uses NVIDIA's official 256 x 256 PAIR application icon from the
-pinned `v1.0.0` release. This remains an unofficial container wrapper. The original
+pinned `v1.2.0` release. This remains an unofficial container wrapper. The original
 generated [alternative icon](../assets/nvpair-icon.png) and its
 [generation prompt](../assets/nvpair-icon-prompt.txt) are preserved. To use the
 alternative, set **Icon URL** in Advanced View to:
@@ -36,12 +36,12 @@ renaming does not require deleting state or creating a new pairing identity.
    Create a dedicated `nvpair` share and map **Engine and model storage**
    from `/mnt/user/nvpair` to `/storage`. Startup creates `engines/` and
    `models/llamacpp/`, sets their ownership and permissions, and links the PAIR
-   paths to them. The share root's permissions are preserved. This prepares
-   storage only; the wrapper still enables only the Ollama proxy. If upgrading
+   paths to them. The share root's permissions are preserved. The default
+   backend is Ollama. If upgrading
    from the two-mount layout, remove the old engine/model mappings. See
    [storage and migration](../README.md#engine-and-model-storage) for existing
    files; nonempty directories in appdata require manual migration.
-4. For an existing installation, use the rebuilt `1.0.0-2` image (pull it once
+4. For an existing installation, use the rebuilt `1.2.0-alpha1` image (pull it once
    published, or load a local build) and replace the old
    **Extra Parameters** with the value in the updated XML. Remove the old
    `--user=10002:10002` flag; preserve `--cap-drop=ALL` and add `CHOWN`, `FOWNER`,
@@ -78,6 +78,15 @@ renaming does not require deleting state or creating a new pairing identity.
    The Console opens as root for administration; the running PAIR services use
    UID/GID `10002:10002`. These helpers communicate with the existing service.
    Verify a streamed inference request originating from another node.
+
+For optional PAIR-managed llama.cpp, set **Enable managed llama.cpp** to `true`.
+If this node has no local Ollama, set **Require local Ollama** to `false` and
+**PAIR proxy port** to `0`. For CUDA inference with the selected GPU, change
+**NVIDIA capabilities** to `compute,utility`. Apply, then install the router and
+pull a model from the container Console using the
+[managed llama.cpp commands](../README.md#optional-pair-managed-llamacpp).
+Allow proxy TCP `8080` only on loopback and the trusted LAN. The managed router
+uses loopback TCP `8081` by default.
 
 For telemetry, run this in the container Console, then inspect the node in
 Windows PAIR during a short Ollama generation:

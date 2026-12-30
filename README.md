@@ -2,7 +2,7 @@
 
 An independent, unofficial headless container for
 [NVIDIA Personal AI Router](https://github.com/NVIDIA/Personal-AI-Router).
-It packages the checksum-verified **v1.0.0 Linux x64 service bundle**, a Python
+It packages the checksum-verified **v1.2.0 Linux x64 service bundle**, a Python
 supervisor, health checks, and a local pairing helper. Linux/amd64 only.
 
 Ollama, models, GPU drivers, and a desktop UI are separate. Manage the cluster
@@ -26,7 +26,7 @@ Do not expose these listeners to the Internet.
 ```bash
 cp .env.example .env
 # Edit PAIR_NODE_NAME and PAIR_STATE_DIR for this host.
-docker compose build
+./build.sh
 docker compose up -d
 docker compose ps
 docker exec --user=10002:10002 nvpair python3 /app/admin.py status
@@ -104,6 +104,44 @@ limits and are not guaranteed to describe the entire host.
 See [the Unraid guide](unraid/README.md) and [local template](unraid/nvpair.xml).
 This is a custom image, not a Community Applications listing or NVIDIA release.
 
+## Optional PAIR-managed llama.cpp
+
+Set `PAIR_ENABLE_LLAMACPP=true` in `.env` or set **Enable managed llama.cpp**
+to `true` in Unraid. To run without a local Ollama, also set
+`PAIR_REQUIRE_OLLAMA=false` and `PAIR_EXPECT_PROXY_PORT=0`. The Ollama facade
+stays available for routing to peers.
+
+PAIR uses TCP `8080` for the OpenAI-compatible facade and starts `llama-server`
+in router mode on `127.0.0.1:8081` by default. Check both ports for conflicts
+and restrict `8080` to loopback and the trusted LAN for IPv4 and IPv6, alongside
+the other PAIR listeners. If you change the facade port in PAIR, update
+`PAIR_EXPECT_LLAMACPP_PROXY_PORT` and the host firewall accordingly.
+
+For CUDA inference, select the GPU as described above and set
+`NVIDIA_DRIVER_CAPABILITIES=compute,utility` in `.env` when using
+`examples/nvidia.yml`, or in the Unraid **NVIDIA capabilities** field. The
+managed Linux/amd64 runtime uses CUDA 12.8. The selected GPU and host driver
+must support that build for GPU offload. To use CPU inference, omit the GPU
+override or leave GPU selection disabled in Unraid.
+
+Run `docker compose up -d --build` with your usual Compose overrides, then
+install and start the router and pull a GGUF model. Replace `org/model:quant`
+with a Hugging Face repository and quantization available for that model.
+
+```bash
+docker exec --user=10002:10002 nvpair python3 /app/admin.py llamacpp install
+docker exec --user=10002:10002 nvpair python3 /app/admin.py llamacpp pull org/model:quant
+docker exec --user=10002:10002 nvpair python3 /app/admin.py llamacpp models
+docker exec --user=10002:10002 nvpair python3 /app/admin.py status
+```
+
+The install downloads about 730 MiB of pinned server and CUDA archives, then
+extracts them into persistent engine storage. Use the model ID reported by
+`models` with the OpenAI-compatible endpoint at `http://127.0.0.1:8080/v1` on the
+node, or through a paired client.
+The `llamacpp` command also supports `start`, `stop`, `status`, and `load MODEL`.
+Stop the managed router before disabling llama.cpp in the container settings.
+
 ### Engine and model storage
 
 The Unraid template maps `/mnt/user/nvpair` to `/storage`. Startup creates
@@ -127,10 +165,9 @@ appdata, then use:
 docker compose -f compose.yml -f examples/engine-storage.yml up -d --build
 ```
 
-Use the same override for subsequent Compose operations. This configures storage
-only: the wrapper still enables only the Ollama proxy and requires a separately
-installed Ollama by default. Its model storage is configured separately. Local
-llama.cpp inference is not enabled or validated by this mapping.
+Use the same override for subsequent Compose operations. Setting up storage is
+independent of enabling llama.cpp. Without `/storage`, its engine and models
+are kept in the `/state` volume. Ollama uses its own model storage.
 
 For existing installations, stop the container and back up state before changing
 mappings. If upgrading from the two-mount layout, remove the old `engine-bin` and
@@ -169,19 +206,25 @@ python3 -m unittest discover -s tests -v
 docker compose config --quiet
 NVIDIA_VISIBLE_DEVICES=GPU-EXAMPLE docker compose -f compose.yml -f examples/nvidia.yml config --quiet
 docker compose -f compose.yml -f examples/router-only.yml config --quiet
+PAIR_STORAGE_DIR=/mnt/user/nvpair docker compose -f compose.yml -f examples/engine-storage.yml config --quiet
 ```
 
+`./build.sh` builds the Linux/amd64 image locally and uses [VERSION](VERSION)
+for both registry tags and the OCI version label. It produces
+`greggee/nvpair-container:1.2.0-alpha1` and
+`ghcr.io/ggee/nvpair-container:1.2.0-alpha1`.
 Builds use a digest-pinned Python base and verify the official archive SHA-256
-before extraction. Image tags use `<PAIR version>-<wrapper revision>`, currently
-`greggee/nvpair-container:1.0.0-2`: upstream PAIR 1.0.0, wrapper revision 2.
-Increment the revision suffix only when releasing a new container version, not
-for development changes or test rebuilds. At release time, update the Compose
-image, Unraid template, Dockerfile image-version label, and documentation. For
-wrapper-only releases, keep `PAIR_VERSION` and `PAIR_SHA256` unchanged. For an upstream upgrade, review
-upstream, update both pins and the notices, and reset the wrapper revision to 1
-for the new PAIR version. Build and validate using isolated state. Do not replace
-individual workers. Building or updating these references does not publish an
-image to Docker Hub.
+before extraction.
+
+To publish to GHCR, build the image, sign in to `ghcr.io` with your GitHub
+username and a classic personal access token with `write:packages`, then run
+`./publish.sh`. The script pushes the GHCR tag for the version in `VERSION`.
+
+For a release, update `VERSION`, the Compose and Unraid image references, and
+the Dockerfile's default `NVPAIR_VERSION` used by direct Docker and Compose builds.
+For a wrapper-only release, change the suffix and keep `PAIR_VERSION` and
+`PAIR_SHA256` together at their current values. For an upstream upgrade, update
+both pins and the notices. Build and validate using isolated state.
 
 The original adopted-Ollama wrapper was validated on an Ubuntu AMD host. This
 portable derivative has automated tests; Unraid deployment, NVIDIA telemetry,

@@ -1,19 +1,19 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>nvpair</Name>
-  <Repository>greggee/nvpair-container:1.0.0-2</Repository>
+  <Repository>greggee/nvpair-container:1.2.0-alpha1</Repository>
   <Registry>https://hub.docker.com/r/greggee/nvpair-container</Registry>
-  <Icon>https://raw.githubusercontent.com/NVIDIA/Personal-AI-Router/v1.0.0/desktop/resources/app-icon/pair-256.png</Icon>
+  <Icon>https://raw.githubusercontent.com/NVIDIA/Personal-AI-Router/v1.2.0/desktop/resources/app-icon/pair-256.png</Icon>
   <Network>host</Network>
   <Privileged>false</Privileged>
   <Shell>sh</Shell>
   <Project>https://github.com/ggee/nvpair-container</Project>
   <TemplateURL>https://raw.githubusercontent.com/ggee/nvpair-container/main/unraid/nvpair.xml</TemplateURL>
   <Overview>Unofficial headless container for NVIDIA Personal AI Router (PAIR), Linux/amd64.
-Connect this node to your PAIR cluster and route inference between paired computers. Manage it from an existing PAIR desktop client. Install Ollama and models separately.
+Connect this node to your PAIR cluster and route inference between paired computers. Manage it from an existing PAIR desktop client. The default setup uses a separately installed Ollama backend.
 
 REQUIREMENTS:
-Use Host networking with a healthy Ollama backend reachable at 127.0.0.1:11434 on this Unraid server. An Ollama container can publish its port to host loopback. The PAIR proxy normally listens on 11435. Port variables check expected ports; they do not reconfigure the upstream listeners. Avoid another PAIR instance on the same host.
+Use Host networking. The default configuration requires a healthy Ollama backend reachable at 127.0.0.1:11434 on this Unraid server. An Ollama container can publish its port to host loopback. The Ollama proxy normally listens on 11435. Port variables check expected ports; they do not reconfigure the upstream listeners. Avoid another PAIR instance on the same host.
 
 NODE NAME:
 The name shown in PAIR defaults to PAIR-UNRAID. In Advanced View, change --hostname=PAIR-UNRAID in Extra Parameters (for example, --hostname=Tower-AI), then Apply. Use a unique hostname with letters, numbers, and hyphens. Changing the Unraid container Name alone does not rename the PAIR node.
@@ -27,15 +27,18 @@ These settings enable monitoring; configure Ollama GPU inference separately. AMD
 
 STATE AND PAIRING:
 The appdata directory is automatically secured at startup, then PAIR runs as UID/GID 10002:10002. Keep the same state path when renaming or updating; it contains private identity keys and preserves pairing. Never share state between nodes or publish it.
-Map the nvpair share (/mnt/user/nvpair) to /storage. Startup creates engines and models/llamacpp inside it, sets their ownership to 10002:10002 and mode to 0700, and links the upstream paths to them. The share root permissions are preserved. Use dedicated storage for this node. This prepares storage only; the wrapper still enables only the Ollama proxy. Existing nonempty directories require manual migration. Remove the old nested engine/model mounts when switching to /storage.
+Map the nvpair share (/mnt/user/nvpair) to /storage. Startup creates engines and models/llamacpp inside it, sets their ownership to 10002:10002 and mode to 0700, and links the upstream paths to them. The share root permissions are preserved. Use dedicated storage for this node. Existing nonempty directories require manual migration. Remove the old nested engine/model mounts when switching to /storage.
 Send an invitation from your PAIR desktop client. In Unraid's Docker tab, click the running nvpair container's icon and select Console. Inside that Console, run:
 python3 /app/admin.py accept
 Enter the PIN shown by the inviting client. Check status with:
 python3 /app/admin.py status
 The Console opens as root for administration; the running PAIR services use UID/GID 10002:10002. These commands talk to the existing service.
 
+OPTIONAL MANAGED LLAMA.CPP:
+Set Enable managed llama.cpp to true. In the Console, run python3 /app/admin.py llamacpp install to install and start the router, then use llamacpp pull with a Hugging Face GGUF repository and quantization. For CUDA inference, set NVIDIA capabilities to compute,utility with a compatible GPU and host driver. Use Require local Ollama=false and PAIR proxy port=0 if this node has no local Ollama. Check ports 8080 (proxy) and 8081 (loopback router) for conflicts. Stop llama.cpp before disabling it in the container settings.
+
 NETWORK ACCESS:
-Restrict TCP 11435, 14318-14323 and UDP 5353 to loopback and your trusted LAN, for both IPv4 and IPv6. Do not expose these services to the Internet. No WebUI is included.
+Restrict TCP 11435, 14318-14323, TCP 8080 when llama.cpp is enabled, and UDP 5353 to loopback and your trusted LAN, for both IPv4 and IPv6. Use the actual proxy ports if changed. Do not expose these services to the Internet. No WebUI is included.
 
 Docs: https://github.com/ggee/nvpair-container
 Upstream: https://github.com/NVIDIA/Personal-AI-Router</Overview>
@@ -47,6 +50,8 @@ Upstream: https://github.com/NVIDIA/Personal-AI-Router</Overview>
   <Config Name="Require local Ollama" Target="PAIR_REQUIRE_OLLAMA" Default="true" Description="Health check requires an adopted local Ollama." Type="Variable" Display="advanced" Required="true" Mask="false">true</Config>
   <Config Name="Ollama backend port" Target="PAIR_OLLAMA_PORT" Default="11434" Description="Expected adopted backend port; does not relocate Ollama." Type="Variable" Display="advanced" Required="true" Mask="false">11434</Config>
   <Config Name="PAIR proxy port" Target="PAIR_EXPECT_PROXY_PORT" Default="11435" Description="Expected proxy port; does not configure its listener." Type="Variable" Display="advanced" Required="true" Mask="false">11435</Config>
+  <Config Name="Enable managed llama.cpp" Target="PAIR_ENABLE_LLAMACPP" Default="false" Description="Enable the llama.cpp facade and lifecycle commands. Install and start the managed router from the Console." Type="Variable" Display="advanced" Required="true" Mask="false">false</Config>
+  <Config Name="llama.cpp proxy port" Target="PAIR_EXPECT_LLAMACPP_PROXY_PORT" Default="8080" Description="Expected llama.cpp proxy port. Set 0 to accept the port chosen by PAIR." Type="Variable" Display="advanced" Required="true" Mask="false">8080</Config>
   <Config Name="NVIDIA GPU selection" Target="NVIDIA_VISIBLE_DEVICES" Default="void" Description="Optional telemetry: set all with --gpus=all, or a GPU UUID with --runtime=nvidia in Extra Parameters. Leave void to disable GPU exposure." Type="Variable" Display="advanced" Required="false" Mask="false">void</Config>
-  <Config Name="NVIDIA capabilities" Target="NVIDIA_DRIVER_CAPABILITIES" Default="utility" Description="Management telemetry only; Ollama separately needs compute access." Type="Variable" Display="advanced" Required="false" Mask="false">utility</Config>
+  <Config Name="NVIDIA capabilities" Target="NVIDIA_DRIVER_CAPABILITIES" Default="utility" Description="Use utility for monitoring or compute,utility for CUDA inference with managed llama.cpp. Configure Ollama GPU access separately." Type="Variable" Display="advanced" Required="false" Mask="false">utility</Config>
 </Container>
