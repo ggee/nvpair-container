@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>nvpair</Name>
-  <Repository>greggee/nvpair-container:1.2.0-alpha1</Repository>
-  <Registry>https://hub.docker.com/r/greggee/nvpair-container</Registry>
+  <Repository>ghcr.io/ggee/nvpair-container:1.2.0-alpha2</Repository>
+  <Registry>https://github.com/ggee/nvpair-container/pkgs/container/nvpair-container</Registry>
   <Icon>https://raw.githubusercontent.com/NVIDIA/Personal-AI-Router/v1.2.0/desktop/resources/app-icon/pair-256.png</Icon>
   <Network>host</Network>
   <Privileged>false</Privileged>

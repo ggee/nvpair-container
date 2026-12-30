@@ -7,8 +7,8 @@ supervisor, health checks, and a local pairing helper. Linux/amd64 only.
 
 Ollama, models, GPU drivers, and a desktop UI are separate. Manage the cluster
 from an existing PAIR desktop client. This project does not contain the WSL
-manual-peer compatibility patch. Images are published as
-`greggee/nvpair-container` on Docker Hub.
+manual-peer compatibility patch. Release images are published as
+`ghcr.io/ggee/nvpair-container` on GitHub Container Registry.
 
 ## Build and run with existing Ollama
 
@@ -211,8 +211,9 @@ PAIR_STORAGE_DIR=/mnt/user/nvpair docker compose -f compose.yml -f examples/engi
 
 `./build.sh` builds the Linux/amd64 image locally and uses [VERSION](VERSION)
 for both registry tags and the OCI version label. It produces
-`greggee/nvpair-container:1.2.0-alpha1` and
-`ghcr.io/ggee/nvpair-container:1.2.0-alpha1`.
+`greggee/nvpair-container:1.2.0-alpha2` and
+`ghcr.io/ggee/nvpair-container:1.2.0-alpha2`. Compose and the Unraid template
+use the GHCR tag.
 Builds use a digest-pinned Python base and verify the official archive SHA-256
 before extraction.
 

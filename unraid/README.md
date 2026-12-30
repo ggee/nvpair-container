@@ -1,9 +1,9 @@
 # Unraid deployment
 
-The template references `greggee/nvpair-container:1.2.0-alpha1` (the first alpha
-of the wrapper for PAIR 1.2.0). Build it with `./build.sh` and load it on Unraid, or pull
-the tag once published. For a new installation, start with
-a fresh node identity and a unique hostname such as `PAIR-UNRAID`.
+The template uses `ghcr.io/ggee/nvpair-container:1.2.0-alpha2`. Use the
+[template XML from this checkout](nvpair.xml) so its image tag and settings
+match this release. For a new installation, start with a fresh node identity
+and a unique hostname such as `PAIR-UNRAID`.
 
 The template uses NVIDIA's official 256 x 256 PAIR application icon from the
 pinned `v1.2.0` release. This remains an unofficial container wrapper. The original
@@ -22,11 +22,18 @@ hostname with letters, numbers, and hyphens. Unraid's container **Name** field i
 separate and does not change the PAIR display name. Keep the same state mapping;
 renaming does not require deleting state or creating a new pairing identity.
 
-1. Install/configure Ollama separately. Expose its API on host loopback
-   `127.0.0.1:11434`. Configure its NVIDIA compute access separately if needed.
-2. Install the XML as a local user template, for example
-   `/boot/config/plugins/dockerMan/templates-user/my-nvpair.xml`, then select
-   it through **Docker → Add Container**.
+1. For the default Ollama setup, install Ollama separately and bind its API to
+   host loopback `127.0.0.1:11434`. Configure its NVIDIA compute access separately
+   if needed. For a llama.cpp-only setup, set **Require local Ollama** to `false`
+   and **PAIR proxy port** to `0` before applying the template.
+2. Copy `unraid/nvpair.xml` to the server as a local user template. From the
+   checkout, run the following with `UNRAID_HOST` replaced by your server name
+   or address. Then open **Docker → Add Container** and select the `nvpair`
+   user template.
+
+   ```bash
+   scp unraid/nvpair.xml root@UNRAID_HOST:/boot/config/plugins/dockerMan/templates-user/my-nvpair-alpha2.xml
+   ```
 3. Select your appdata location, default `/mnt/user/appdata/nvpair`. Docker creates
    a missing directory. Startup automatically assigns the directory to
    `10002:10002` with mode `0700` before starting PAIR as that user. No manual
@@ -41,13 +48,16 @@ renaming does not require deleting state or creating a new pairing identity.
    from the two-mount layout, remove the old engine/model mappings. See
    [storage and migration](../README.md#engine-and-model-storage) for existing
    files; nonempty directories in appdata require manual migration.
-4. For an existing installation, use the rebuilt `1.2.0-alpha1` image (pull it once
-   published, or load a local build) and replace the old
-   **Extra Parameters** with the value in the updated XML. Remove the old
-   `--user=10002:10002` flag; preserve `--cap-drop=ALL` and add `CHOWN`, `FOWNER`,
-   `DAC_OVERRIDE`, `SETUID`, and `SETGID` with `--cap-add` as in the template.
-   These permit initialization and are dropped from the running PAIR process.
-   Importing a new template does not update an existing container's settings.
+4. For an existing installation, open its **Edit** page and set **Repository**
+   to `ghcr.io/ggee/nvpair-container:1.2.0-alpha2`. Keep its `/state` and
+   `/storage` mappings so pairing and models persist. If the existing
+   **Extra Parameters** still include `--user=10002:10002`, remove that flag
+   and add the five initialization capabilities from the XML. Preserve the
+   hostname, required security flags, and GPU arguments. For llama.cpp, add
+   variable `PAIR_ENABLE_LLAMACPP` set to `true` if the existing form lacks
+   **Enable managed llama.cpp**. Click **Apply** on the existing container.
+   Copying the XML creates a template for new installs. Existing containers
+   use their saved settings.
 5. Verify host port availability and enforce the trusted-LAN IPv4/IPv6 boundary
    described in the main README before starting. The Ubuntu systemd/firewall
    units are not part of this image. Enable Unraid autostart after validation.
