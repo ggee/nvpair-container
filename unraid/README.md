@@ -1,7 +1,6 @@
 # Unraid deployment
 
-The test template uses `ghcr.io/ggee/nvpair-container:1.2.0-alpha3`. Build the
-image and load it onto Unraid before applying the template. Use the
+The template uses `ghcr.io/ggee/nvpair-container:1.2.0-2`. Use the
 [template XML from this checkout](nvpair.xml) so its image tag and settings
 match this release. For a new installation, start with a fresh node identity
 and a unique hostname such as `PAIR-UNRAID`.
@@ -34,7 +33,7 @@ renaming does not require deleting state or creating a new pairing identity.
    user template.
 
    ```bash
-   scp unraid/nvpair.xml root@UNRAID_HOST:/boot/config/plugins/dockerMan/templates-user/my-nvpair-alpha3.xml
+   scp unraid/nvpair.xml root@UNRAID_HOST:/boot/config/plugins/dockerMan/templates-user/my-nvpair-1.2.0-2.xml
    ```
 3. Select your appdata location, default `/mnt/user/appdata/nvpair`. Docker creates
    a missing directory. Startup automatically assigns the directory to
@@ -52,7 +51,7 @@ renaming does not require deleting state or creating a new pairing identity.
    [storage and migration](../README.md#engine-and-model-storage) for existing
    files; nonempty directories in appdata require manual migration.
 4. For an existing installation, open its **Edit** page and set **Repository**
-   to `ghcr.io/ggee/nvpair-container:1.2.0-alpha3`. Keep its `/state` and
+   to `ghcr.io/ggee/nvpair-container:1.2.0-2`. Keep its `/state` and
    `/storage` mappings so pairing and models persist. If the existing
    **Extra Parameters** still include `--user=10002:10002`, remove that flag
    and add the five initialization capabilities from the XML. Preserve the
@@ -101,9 +100,12 @@ pull a model from the container Console using the
 Allow proxy TCP `8080` only on loopback and the trusted LAN. The managed router
 uses loopback TCP `8081` by default.
 
-For the experimental LM Studio test, set **Enable managed LM Studio** to
-`true`. Allow proxy TCP `1234` on loopback and the trusted LAN, and leave
-TCP `1235` free for the loopback backend. The runtime stays in appdata under
+For experimental managed LM Studio, set **Enable managed LM Studio** to
+`true` or add `PAIR_ENABLE_LMSTUDIO=true` to an existing container. Allow
+proxy TCP `1234` on loopback and the trusted LAN, and leave TCP `1235` free
+for the loopback backend. If PAIR selects a different proxy port, restrict
+that port and set **LM Studio proxy port** to the selected port or `0`.
+The runtime stays in appdata under
 `/state/.lmstudio`. Startup creates `/mnt/user/nvpair/models/lmstudio` for
 downloads using the existing **Engine and model storage** mapping. If you
 previously added a separate LM Studio model mount or downloaded models to

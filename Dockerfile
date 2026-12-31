@@ -9,7 +9,7 @@ FROM python:3.12-slim@sha256:4840d514c583a4d3d8cad3940e68dee6f0f6f3635c12fcd0a3d
 # Inference libraries and the tools used by PAIR's llmster installer and lifecycle.
 RUN apt-get update && apt-get install -y --no-install-recommends curl libatomic1 libgomp1 procps \
     && rm -rf /var/lib/apt/lists/*
-ARG NVPAIR_VERSION=1.2.0-alpha3
+ARG NVPAIR_VERSION=1.2.0-2
 LABEL org.opencontainers.image.version="${NVPAIR_VERSION}" \
       org.opencontainers.image.source="https://github.com/ggee/nvpair-container"
 WORKDIR /app

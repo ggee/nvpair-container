@@ -146,8 +146,7 @@ Stop the managed router before disabling llama.cpp in the container settings.
 
 Set `PAIR_ENABLE_LMSTUDIO=true` in `.env` or set **Enable managed LM Studio**
 to `true` in Unraid. On a node without local Ollama, also set
-`PAIR_REQUIRE_OLLAMA=false` and `PAIR_EXPECT_PROXY_PORT=0`. On this test branch,
-build the image locally with `./build.sh` before applying the settings.
+`PAIR_REQUIRE_OLLAMA=false` and `PAIR_EXPECT_PROXY_PORT=0`.
 
 PAIR manages the headless `llmster` daemon. It downloads the vendor installer
 on demand and keeps the runtime under `/state/.lmstudio`. With `/storage`
@@ -157,8 +156,8 @@ bootstrap uses a private temporary directory on `/state`, so the appdata mount
 needs room to download and extract the installer and must allow execution. Reserve
 TCP `1234` for the OpenAI-compatible proxy and loopback TCP `1235` for the
 managed backend. Restrict the proxy port to loopback and your trusted LAN for
-IPv4 and IPv6. If you change the proxy port in PAIR, set
-`PAIR_EXPECT_LMSTUDIO_PROXY_PORT` to the same port or `0` to accept any ready port.
+IPv4 and IPv6. If PAIR uses a different proxy port, set
+`PAIR_EXPECT_LMSTUDIO_PROXY_PORT` to that port or `0` to accept any ready port.
 
 Use these commands from the container Console. Replace `org/model` with a
 Hugging Face GGUF repository and `MODEL_KEY` with the key shown by `models`.
@@ -223,8 +222,8 @@ testing, remove that mapping when using `/storage`. Models already in
 `/mnt/user/nvpair/models/lmstudio` stay in place. If models were downloaded to
 appdata, follow the migration steps above for `.lmstudio/models` only.
 
-Importing a template does not update an existing container's settings. This layout
-has automated and Docker checks but has not been validated on Unraid.
+Importing a template does not update an existing container's settings.
+See [validation results](VALIDATION.md) for the Docker and Unraid checks.
 
 ## Experimental routing-only mode
 
@@ -253,8 +252,8 @@ PAIR_STORAGE_DIR=/mnt/user/nvpair docker compose -f compose.yml -f examples/engi
 
 `./build.sh` builds the Linux/amd64 image locally and uses [VERSION](VERSION)
 for both registry tags and the OCI version label. It produces
-`greggee/nvpair-container:1.2.0-alpha3` and
-`ghcr.io/ggee/nvpair-container:1.2.0-alpha3`. Compose and the Unraid template
+`greggee/nvpair-container:1.2.0-2` and
+`ghcr.io/ggee/nvpair-container:1.2.0-2`. Compose and the Unraid template
 use the GHCR tag.
 Builds use a digest-pinned Python base and verify the official archive SHA-256
 before extraction.
@@ -273,10 +272,9 @@ For a wrapper-only release, change the suffix and keep `PAIR_VERSION` and
 `PAIR_SHA256` together at their current values. For an upstream upgrade, update
 both pins and the notices. Build and validate using isolated state.
 
-The original adopted-Ollama wrapper was validated on an Ubuntu AMD host. This
-portable derivative has automated tests; Unraid deployment, NVIDIA telemetry,
-and router-only inference still require host validation. No production service
-is modified by creating or testing this repository.
+The original adopted-Ollama wrapper was validated on an Ubuntu AMD host.
+See [validation results](VALIDATION.md) for the tested Unraid deployments
+and the [roadmap](ROADMAP.md) for remaining checks.
 
 ## License
 
