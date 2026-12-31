@@ -54,6 +54,28 @@ class HealthTests(unittest.TestCase):
         with patch.object(supervisor, "checked_rpc", side_effect=self.replies):
             supervisor.health()
 
+    def test_legacy_ollama_template_starts_without_optional_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = Path(directory) / "Nvidia Corporation/Personal AI Router/settings.json"
+            settings.parent.mkdir(parents=True)
+            original = '{"force_ports":true}'
+            settings.write_text(original)
+            legacy_env = {
+                "XDG_CONFIG_HOME": directory,
+                "PAIR_REQUIRE_OLLAMA": "true",
+                "PAIR_OLLAMA_PORT": "11434",
+                "PAIR_EXPECT_PROXY_PORT": "11435",
+            }
+            with (patch.dict(os.environ, legacy_env, clear=True),
+                  patch.dict(sys.modules, {"dashboard": None}),
+                  patch.object(supervisor.os, "umask"),
+                  patch.object(supervisor, "supervise", return_value=0) as supervise,
+                  patch.object(supervisor, "checked_rpc", side_effect=self.replies)):
+                self.assertEqual(supervisor.serve(), 0)
+                supervise.assert_called_once_with(["ollama"])
+                supervisor.health()
+            self.assertEqual(settings.read_text(), original)
+
     def test_backend_unhealthy_is_failure(self):
         def reply(method, *args, **kwargs):
             return {"healthy": False} if method == "engine:status" else self.replies(method)
