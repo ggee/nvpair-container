@@ -12,17 +12,17 @@
   <Overview>Unofficial headless container for NVIDIA Personal AI Router (PAIR), Linux/amd64.
 
 Variables
-- PAIR_REQUIRE_OLLAMA (true) requires a healthy local Ollama. For llama.cpp only, set this to false and PAIR_EXPECT_PROXY_PORT to 0.
-- PAIR_OLLAMA_PORT (11434) checks the expected local Ollama backend port.
-- PAIR_EXPECT_PROXY_PORT (11435) checks the Ollama proxy port. Use 0 to accept any ready port.
-- PAIR_ENABLE_LLAMACPP (false) enables the llama.cpp proxy and local management commands.
-- PAIR_EXPECT_LLAMACPP_PROXY_PORT (8080) checks the llama.cpp proxy port. Use 0 to accept any ready port, including a fallback when 8080 is busy.
-- NVPAIR_LOG_LEVEL (info) controls PAIR logging. Choose debug, info, warn, or error.
-- NVIDIA_VISIBLE_DEVICES (void) selects NVIDIA GPUs. Use all or a GPU UUID with the runtime options in the guide.
-- NVIDIA_DRIVER_CAPABILITIES (utility) controls NVIDIA driver access. Use compute,utility for llama.cpp CUDA inference.
+• PAIR_REQUIRE_OLLAMA (true) requires a healthy local Ollama. For llama.cpp only, set this to false and PAIR_EXPECT_PROXY_PORT to 0.
+• PAIR_OLLAMA_PORT (11434) checks the expected local Ollama backend port.
+• PAIR_EXPECT_PROXY_PORT (11435) checks the Ollama proxy port. Use 0 to accept any ready port.
+• PAIR_ENABLE_LLAMACPP (false) enables the llama.cpp proxy and local management commands.
+• PAIR_EXPECT_LLAMACPP_PROXY_PORT (8080) checks the llama.cpp proxy port. Use 0 to accept any ready port, including a fallback when 8080 is busy.
+• NVPAIR_LOG_LEVEL (info) controls PAIR logging. Choose debug, info, warn, or error.
+• NVIDIA_VISIBLE_DEVICES (void) selects NVIDIA GPUs. Use all or a GPU UUID with the runtime options in the guide.
+• NVIDIA_DRIVER_CAPABILITIES (utility) controls NVIDIA driver access. Use compute,utility for llama.cpp CUDA inference.
 
-- Keep /state private and preserve it across updates to retain pairing. Use /storage for persistent engine and llama.cpp model files.
-- Use Host networking with one PAIR instance per host. Restrict proxy TCP 11435 and 8080 when enabled, TCP 14318-14323, and UDP 5353 to loopback and the trusted LAN on IPv4 and IPv6. Use actual proxy ports when they differ from these defaults.
+• Keep /state private and preserve it across updates to retain pairing. Use /storage for persistent engine and llama.cpp model files.
+• Use Host networking with one PAIR instance per host. Restrict proxy TCP 11435 and 8080 when enabled, TCP 14318-14323, and UDP 5353 to loopback and the trusted LAN on IPv4 and IPv6. Use actual proxy ports when they differ from these defaults.
 
 See the Unraid guide for installation, pairing, GPU setup, and upgrades.
 https://github.com/ggee/nvpair-container/blob/main/unraid/README.md</Overview>
