@@ -193,4 +193,9 @@ local only; no image was published and no host service was deployed.
 - Paired two disposable PAIR containers and verified that the dashboard
   reported the second node as online and paired. The dashboard port stayed
   closed on the node where the dashboard was disabled.
-- Access from another machine on the Unraid LAN remains to be tested.
+- Accessed the dashboard from another machine on the Unraid LAN. Confirmed
+  the live page showed node membership, current engine status, and recent
+  routed jobs, with the broker snapshot updating about every five seconds.
+- Browser-tested the revised Nodes panel at 390 px and 1130 px with Tower's
+  status as a fixture. Confirmed model counts and loaded labels, no page
+  overflow, and that open inventories and keyboard focus survive an update.
