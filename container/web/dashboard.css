@@ -154,7 +154,7 @@ td:last-child { white-space: nowrap; }
   .job-cards:not([hidden]) { display: block; }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 560px) {
   :root { --bar-height: 90px; }
   .bar-inner { flex-wrap: wrap; padding-block: 10px; }
   nav { order: 1; width: 100%; }
