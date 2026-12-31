@@ -1,6 +1,6 @@
 # Unraid deployment
 
-The template uses `ghcr.io/ggee/nvpair-container:1.2.0-alpha2`. Use the
+The template uses `ghcr.io/ggee/nvpair-container:1.2.0-1`. Use the
 [template XML from this checkout](nvpair.xml) so its image tag and settings
 match this release. For a new installation, start with a fresh node identity
 and a unique hostname such as `PAIR-UNRAID`.
@@ -32,7 +32,7 @@ renaming does not require deleting state or creating a new pairing identity.
    user template.
 
    ```bash
-   scp unraid/nvpair.xml root@UNRAID_HOST:/boot/config/plugins/dockerMan/templates-user/my-nvpair-alpha2.xml
+   scp unraid/nvpair.xml root@UNRAID_HOST:/boot/config/plugins/dockerMan/templates-user/my-nvpair-1.2.0-1.xml
    ```
 3. Select your appdata location, default `/mnt/user/appdata/nvpair`. Docker creates
    a missing directory. Startup automatically assigns the directory to
@@ -49,7 +49,7 @@ renaming does not require deleting state or creating a new pairing identity.
    [storage and migration](../README.md#engine-and-model-storage) for existing
    files; nonempty directories in appdata require manual migration.
 4. For an existing installation, open its **Edit** page and set **Repository**
-   to `ghcr.io/ggee/nvpair-container:1.2.0-alpha2`. Keep its `/state` and
+   to `ghcr.io/ggee/nvpair-container:1.2.0-1`. Keep its `/state` and
    `/storage` mappings so pairing and models persist. If the existing
    **Extra Parameters** still include `--user=10002:10002`, remove that flag
    and add the five initialization capabilities from the XML. Preserve the
@@ -110,4 +110,5 @@ no-new-privileges unless a specific, diagnosed host compatibility issue requires
 a change.
 
 [Unraid container settings reference](https://docs.unraid.net/go/docker-management/).
-This template has XML checks but has not been installed on Unraid yet.
+See [Unraid validation results](../VALIDATION.md#managed-llamacpp-on-unraid-741)
+for the existing-container upgrade, remote inference, and CUDA checks.

@@ -25,8 +25,12 @@ serves clients through its PAIR proxy.
 
 - [x] **Add opt-in PAIR-managed llama.cpp.** Enable the facade, add headless
   engine and model commands, and provide NVIDIA compute configuration.
-- [ ] **Validate llama.cpp on Unraid.** Confirm GPU offload, streamed inference
-  from a paired node, and persistence under `/storage` after recreation.
+- [x] **Validate llama.cpp remote install and CUDA inference on Unraid.** A
+  paired Windows client installed the engine and completed Qwen requests on
+  the Unraid host. Verified `/storage` placement and GPU usage on a GTX 1080.
+- [ ] **Complete Unraid streaming and recreation checks.** Verify streamed
+  inference from a paired client and confirm the installed engine and model
+  remain usable after recreating the Unraid container.
 - [ ] **Add PAIR-managed LM Studio after the first stable release.** Verify
   headless `llmster` installation, model loading, and inference through its proxy.
 - [ ] **Add PAIR-managed vLLM after LM Studio.** Verify runtime dependencies,

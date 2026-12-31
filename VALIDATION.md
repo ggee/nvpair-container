@@ -121,6 +121,22 @@ local only; no image was published and no host service was deployed.
   inference before and after container recreation. The engine and model files
   persisted under `/storage`, and explicit stop and start worked through the
   existing broker. The health check accepted an intentional stop.
-- CUDA offload, cross-node inference, and Unraid host behavior remain to be
-  validated. The test machine had no NVIDIA GPU. The disposable containers,
+- This local test machine had no NVIDIA GPU. The disposable containers,
   volumes, and networks were removed.
+
+## Managed llama.cpp on Unraid 7.4.1
+
+- Upgraded an existing paired container to `1.2.0-alpha2` and enabled managed
+  llama.cpp. With TCP 8080 occupied, PAIR selected TCP 8086 for its proxy and
+  kept the engine on loopback TCP 8081. Ollama stayed healthy.
+- A paired Windows desktop client remotely installed llama.cpp b11146 and
+  downloaded `bartowski/Qwen2.5-1.5B-Instruct-GGUF:Q4_K_M` on Unraid. Verified
+  that the executable and GGUF file lived under `/storage`, with pairing state
+  in the separate `/state` mount.
+- The Windows client's local PAIR endpoint returned Qwen chat responses, and
+  its Jobs view identified the Unraid node as the serving node. The GTX 1080
+  utilization rose during the longer request. `nvidia-smi` attributed 4,828 MiB
+  of VRAM to the managed `/storage/engines/llamacpp/llama-server` process.
+- Previewed the revised template in Unraid's Add Container form. A fresh
+  template installation, streamed cross-node inference, and post-recreation
+  inference with the same stored model still need separate Unraid tests.

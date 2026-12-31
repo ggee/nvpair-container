@@ -21,6 +21,7 @@ Variables
 • NVIDIA_VISIBLE_DEVICES (void) selects NVIDIA GPUs. For all GPUs, set it to all and append --gpus=all to Extra Parameters. See the guide for selecting one GPU.
 • NVIDIA_DRIVER_CAPABILITIES (utility) controls NVIDIA driver access. Use compute,utility for llama.cpp CUDA inference.
 
+• In Advanced View, edit --hostname=PAIR-UNRAID in Extra Parameters to give this node a unique PAIR name.
 • Keep /state private and preserve it across updates to retain pairing. Use /storage for persistent engine and llama.cpp model files.
 • Use Host networking with one PAIR instance per host. Restrict proxy TCP 11435 and 8080 when enabled, TCP 14318-14323, and UDP 5353 to loopback and the trusted LAN on IPv4 and IPv6. Use actual proxy ports when they differ from these defaults.
 
