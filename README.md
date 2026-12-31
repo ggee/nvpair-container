@@ -236,7 +236,8 @@ portable derivative has automated tests; Unraid deployment, NVIDIA telemetry,
 and router-only inference still require host validation. No production service
 is modified by creating or testing this repository.
 
-The wrapper comes from the ai-server-build project and is licensed under the
-[Apache License 2.0](LICENSE). NVIDIA software and third-party components retain
-their respective licenses; upstream licensing and notices are preserved under
-`third-party/`.
+## License
+
+The `nvpair-container` wrapper code is licensed under the
+[Apache License 2.0](LICENSE). The bundled NVIDIA PAIR software and third-party
+components are distributed with their respective [licenses and notices](third-party/).
