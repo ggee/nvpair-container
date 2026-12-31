@@ -17,6 +17,13 @@ The current release uses an externally managed Ollama backend on Linux/amd64.
   and publish the versioned tag to GHCR. Support Docker Hub as an optional
   mirror.
 
+## Unraid distribution
+
+- [ ] **Publish the template to Unraid Community Apps.** Prepare the public
+  template repository with `ca_profile.xml` and support information. Test a
+  fresh Unraid install against the published image, run Validate and Scan,
+  then submit for review and confirm the catalog listing. [Submission guide](https://ca.unraid.net/submit/help)
+
 ## Engine support
 
 Externally managed Ollama is the default and the only planned externally
