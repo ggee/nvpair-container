@@ -248,8 +248,8 @@ address. If the port is already in use, set `PAIR_DASHBOARD_PORT` to a free
 TCP port and use that in the address.
 
 The page shows pairing and online state, engine health, model inventories,
-local backend and proxy ports, and recent jobs with their origin and serving
-node. It refreshes from the running PAIR broker every few seconds. The web
+local backend and proxy ports, and the latest 20 jobs with their origin and
+serving node. It refreshes from the running PAIR broker every few seconds. The web
 listener uses unauthenticated HTTP on IPv4. Restrict the selected port to
 your trusted LAN in the host firewall and leave internet port forwarding off.
 
