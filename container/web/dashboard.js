@@ -19,7 +19,7 @@ function status(text, tone) {
 function row(title, label) {
   const item = element("article", "", "row");
   const top = element("div", "", "row-top");
-  top.append(element("h3", title), label);
+  top.append(element("h4", title), label);
   item.append(top);
   return item;
 }
@@ -52,20 +52,21 @@ function engineStatus(engine) {
   return status("Status unavailable", "");
 }
 
-function nodeCard(node) {
+function nodeHeader(node) {
   const membership = { member: "Paired", "pending-inbound": "Pairing pending", "pending-outbound": "Pairing pending" };
-  const card = element("article", "", "node-card");
   const header = element("div", "", "node-header");
   const identity = document.createElement("div");
-  const title = element("div", "", "node-title");
-  title.append(element("h3", node.name));
-  if (node.local) title.append(element("span", "Local", "local-tag"));
-  identity.append(title, element("p", membership[node.membership] || "Unpaired", "membership"));
+  identity.append(element("h3", node.name), element("p", membership[node.membership] || "Unpaired", "membership"));
 
   const connection = status(node.online ? "Online" : "Offline", node.online ? "good" : "");
   connection.classList.add("node-connection");
   header.append(identity, connection);
-  card.append(header);
+  return header;
+}
+
+function nodeCard(node) {
+  const card = element("article", "", "node-card");
+  card.append(nodeHeader(node));
 
   for (const engine of node.inventory) {
     const section = element("div", "", "node-engine");
@@ -74,7 +75,7 @@ function nodeCard(node) {
     section.append(heading, modelInventory(engine.models, JSON.stringify([node.name, engine.name])));
     card.append(section);
   }
-  if (!node.local && node.online && !node.inventory.length) {
+  if (node.online && !node.inventory.length) {
     card.append(element("p", "No engines reported", "node-empty"));
   }
   return card;
@@ -90,7 +91,7 @@ function localEngine(engine) {
 
 const panelSnapshots = new Map();
 
-function renderInventoryPanel(id, entries, renderEntry) {
+function renderInventoryPanel(id, entries, renderEntry, emptyText) {
   const snapshot = JSON.stringify(entries);
   if (panelSnapshots.get(id) === snapshot) return;
   panelSnapshots.set(id, snapshot);
@@ -99,7 +100,11 @@ function renderInventoryPanel(id, entries, renderEntry) {
   const open = new Set([...panel.querySelectorAll("details[open]")].map((item) => item.dataset.inventory));
   const active = document.activeElement;
   const focused = panel.contains(active) && active.closest("details")?.dataset.inventory;
-  panel.replaceChildren(...entries.map(renderEntry));
+  if (entries.length) {
+    panel.replaceChildren(...entries.map(renderEntry));
+  } else {
+    panel.textContent = emptyText;
+  }
   for (const item of panel.querySelectorAll("details")) {
     item.open = open.has(item.dataset.inventory);
     if (item.dataset.inventory === focused) item.querySelector("summary").focus({ preventScroll: true });
@@ -149,16 +154,21 @@ function renderJobs(jobs) {
   byId("no-jobs").textContent = "No inference jobs reported.";
 }
 
-function render({ name, nodes, engines, jobs, activeJobs, updatedAt }) {
-  byId("host").textContent = name;
-  byId("online-count").textContent = `${nodes.filter((node) => node.online).length} / ${nodes.length}`;
+function render({ nodes, engines, jobs, activeJobs, updatedAt }) {
+  const online = nodes.filter((node) => node.online).length;
+  byId("node-count").textContent = `${nodes.length} ${nodes.length === 1 ? "node" : "nodes"}`;
+  byId("online-count").textContent = `${online} online · ${nodes.length - online} offline`;
   byId("proxy-count").textContent = `${engines.filter((engine) => engine.proxyPort).length} / ${engines.length}`;
   byId("job-count").textContent = activeJobs;
-  const orderedNodes = [...nodes].sort((a, b) =>
-    Number(b.local) - Number(a.local) || Number(b.online) - Number(a.online) || a.name.localeCompare(b.name)
+  const peers = nodes.filter((node) => !node.local).sort((a, b) =>
+    Number(b.online) - Number(a.online) || a.name.localeCompare(b.name)
   );
-  renderInventoryPanel("node-list", orderedNodes, nodeCard);
-  renderInventoryPanel("engine-list", engines, localEngine);
+  const local = nodes.find((node) => node.local);
+  byId("remote-count").textContent = peers.length;
+  byId("remote-count").hidden = false;
+  renderInventoryPanel("node-list", peers, nodeCard, "No remote nodes paired.");
+  renderInventoryPanel("local-node", local ? [local] : [], nodeHeader, "Local node details unavailable.");
+  renderInventoryPanel("engine-list", engines, localEngine, "No local engines reported.");
   renderJobs(jobs);
   byId("last-update").textContent = "Updated ";
   byId("last-update").append(jobTime(updatedAt));

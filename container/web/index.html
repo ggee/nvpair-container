@@ -21,27 +21,29 @@
   </header>
   <main>
     <div class="heading">
-      <div>
-        <h1>PAIR dashboard</h1>
-        <p id="host"></p>
-      </div>
+      <h1>PAIR dashboard</h1>
       <div class="dashboard-status">
         <p id="connection" role="status">Connecting to PAIR…</p>
         <p id="last-update"></p>
       </div>
     </div>
     <div class="summary" aria-label="Cluster summary">
-      <div><span>Nodes online</span><strong id="online-count">—</strong></div>
+      <div class="cluster-count">
+        <span>Cluster</span>
+        <strong id="node-count">—</strong>
+        <p id="online-count"></p>
+      </div>
       <div><span>Local proxies ready</span><strong id="proxy-count">—</strong></div>
       <div><span>Active jobs</span><strong id="job-count">—</strong></div>
     </div>
     <div class="grid">
       <section id="nodes" aria-labelledby="nodes-title">
-        <h2 id="nodes-title">Nodes</h2>
+        <h2 id="nodes-title" class="panel-title">Remote nodes <span id="remote-count" hidden></span></h2>
         <div id="node-list" class="node-list">Waiting for PAIR status…</div>
       </section>
       <section id="engines" aria-labelledby="engines-title">
-        <h2 id="engines-title">Local engines</h2>
+        <h2 id="engines-title">Local node</h2>
+        <div id="local-node"></div>
         <div id="engine-list" class="rows">Waiting for PAIR status…</div>
       </section>
     </div>

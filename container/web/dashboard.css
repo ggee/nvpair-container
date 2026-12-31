@@ -45,32 +45,35 @@ h1 { margin: 0 0 6px; font-size: clamp(1.9rem, 5vw, 2.6rem); letter-spacing: -.0
 .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .summary div, section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
 .summary div { padding: 17px 20px; }
+.summary .cluster-count { border-color: #417267; background: #142622; }
 .summary span { display: block; color: var(--muted); font-size: .88rem; }
 .summary strong { display: block; margin-top: 4px; font-size: 1.85rem; color: var(--accent); }
+.cluster-count strong { font-size: clamp(1.22rem, 4vw, 1.85rem); }
+.cluster-count p { margin-top: 4px; font-size: .8rem; }
 .grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
 section { min-width: 0; scroll-margin-top: 16px; }
 h2 { margin: 0; padding: 16px 20px; border-bottom: 1px solid var(--line); font-size: 1rem; }
+.panel-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+#remote-count { border-radius: 5px; padding: 1px 7px; background: #222d3d; color: var(--muted); font-size: .78rem; }
+#local-node:not(:empty) { border-bottom: 1px solid var(--line); background: #111925; }
+#local-node .node-header { padding-inline: 20px; }
 .rows { padding: 14px 20px; }
 .row + .row { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
 .row-top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; }
-.row h3 { margin: 0; font-size: .94rem; overflow-wrap: anywhere; }
+.row h4 { margin: 0; font-size: .94rem; overflow-wrap: anywhere; }
 .row p { margin-top: 5px; font-size: .84rem; overflow-wrap: anywhere; }
 .state { color: var(--muted); font-size: .82rem; }
 .state[data-tone="good"] { color: var(--accent); }
 .state[data-tone="warn"] { color: var(--warn); }
 .node-list { display: grid; gap: 10px; padding: 14px; }
 .node-card { min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: #111925; }
-.node-header, .node-title, .node-engine-heading {
+.node-header, .node-engine-heading {
   display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap;
 }
 .node-header { justify-content: space-between; padding: 12px 14px; }
-.node-title h3, .node-engine-heading h4 { margin: 0; overflow-wrap: anywhere; }
-.node-title h3 { font-size: .96rem; }
+.node-header h3, .node-engine-heading h4 { margin: 0; overflow-wrap: anywhere; }
+.node-header h3 { font-size: .96rem; }
 .node-engine-heading h4 { font-size: .87rem; font-weight: 600; }
-.local-tag {
-  border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px;
-  color: var(--muted); font-size: .69rem;
-}
 .membership, .node-empty, .node-engine p { font-size: .8rem; }
 .membership { margin-top: 3px; }
 .node-empty { padding: 0 14px 12px; }

@@ -204,3 +204,7 @@ local only; no image was published and no host service was deployed.
   the date, and a routine refresh leaves the live status region alone.
   Simulated delayed, failed, and recovered refreshes and confirmed status
   changes while the last successful snapshot remained visible.
+- Browser-tested the cluster summary at 320 px and 1130 px. Tower's snapshot
+  showed four nodes with three online, three remote cards, and Tower's
+  identity above its local engines. Also checked the standalone empty state
+  and keyboard focus when a local engine changed status.
