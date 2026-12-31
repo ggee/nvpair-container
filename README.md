@@ -274,8 +274,11 @@ before extraction.
 To publish to GHCR, build the image, sign in to `ghcr.io` with your GitHub
 username and a classic personal access token with `write:packages`, then run
 `./publish.sh`. To publish the same build to Docker Hub, sign in to Docker Hub
-and run `./publish.sh dockerhub`. Each command pushes the tag in `VERSION`,
-then publishes the same image as `:latest` on the selected registry.
+and run `./publish.sh dockerhub`. Each command pushes the tag in `VERSION`.
+Regular releases also update `:latest`. Versions with an `-alpha`, `-beta`,
+or `-rc` suffix publish only their versioned tag by default. To override that
+behavior, append `--latest` to update `:latest` or `--no-latest` to push
+only the versioned tag.
 If Docker Desktop reports that Docker is unavailable in the current WSL distro,
 the script uses the Windows Docker CLI. Sign in to each registry from Windows
 when using that fallback.
