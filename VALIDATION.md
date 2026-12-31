@@ -212,3 +212,6 @@ local only; no image was published and no host service was deployed.
   selecting several statuses and keeping selections across refreshes.
   The 32-test suite includes a 330-job fixture that checks the 20-job limit
   and verifies failures older than the newest 20 still appear under Failed.
+- Browser-tested sticky navigation at 320 px and 1130 px. The menu remained
+  visible over the jobs list, section jumps cleared the header, and the Top
+  link returned to the start even when clicked again after scrolling.

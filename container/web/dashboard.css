@@ -7,13 +7,18 @@
   --muted: #a4b3c8;
   --accent: #70e3cf;
   --warn: #ffcb86;
+  --bar-height: 65px;
   font-family: "Segoe UI", system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; }
+html { scroll-padding-top: var(--bar-height); }
 body { margin: 0; background: var(--bg); color: var(--text); }
 p { margin: 0; color: var(--muted); }
-.bar { border-bottom: 1px solid var(--line); background: #111925; }
+.bar {
+  position: sticky; top: 0; z-index: 2;
+  border-bottom: 1px solid var(--line); background: #111925;
+}
 .bar-inner, main { width: min(1200px, calc(100% - 48px)); margin-inline: auto; }
 .bar-inner {
   min-height: 64px; display: flex; align-items: center; gap: 32px;
@@ -27,11 +32,14 @@ p { margin: 0; color: var(--muted); }
 nav { display: flex; flex-wrap: wrap; gap: 22px; }
 a { color: var(--muted); text-decoration: none; }
 a:hover { color: var(--text); }
-button {
-  margin-left: auto; padding: 8px 14px; border: 1px solid var(--line);
+.bar-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+.bar-actions button, .top-link {
+  padding: 8px 12px; border: 1px solid var(--line);
   border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; cursor: pointer;
 }
-button:hover { border-color: var(--accent); }
+.bar-actions button:hover, .top-link:hover { border-color: var(--accent); }
+.top-link { white-space: nowrap; }
+.top-link span { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 main { padding-block: 40px 64px; }
 .heading {
@@ -146,7 +154,8 @@ td:last-child { white-space: nowrap; }
   .job-cards:not([hidden]) { display: block; }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 520px) {
+  :root { --bar-height: 90px; }
   .bar-inner { flex-wrap: wrap; padding-block: 10px; }
   nav { order: 1; width: 100%; }
 }
