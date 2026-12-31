@@ -82,7 +82,7 @@ h2 { margin: 0; padding: 16px 20px; border-bottom: 1px solid var(--line); font-s
 .state[data-tone="good"] { color: var(--accent); }
 .state[data-tone="warn"] { color: var(--warn); }
 .node-list { display: grid; gap: 10px; padding: 14px; }
-.node-card { min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: #111925; }
+.node-card { min-width: 0; border: 2px solid #5b7290; border-radius: 10px; background: #111925; }
 .node-header, .node-engine-heading {
   display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap;
 }
