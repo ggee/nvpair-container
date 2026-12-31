@@ -140,3 +140,19 @@ local only; no image was published and no host service was deployed.
 - Previewed the revised template in Unraid's Add Container form. A fresh
   template installation, streamed cross-node inference, and post-recreation
   inference with the same stored model still need separate Unraid tests.
+
+## Experimental PAIR-managed LM Studio in `1.2.0-alpha3`
+
+- All 27 Python tests passed. Validated Compose, including the NVIDIA and
+  external storage settings, and parsed the Unraid template XML.
+- On Linux/amd64 under Docker Desktop, PAIR installed and started
+  `llmster 0.1.6-1` with a read-only root filesystem, no published ports, and
+  no GPU access. The backend reported healthy on loopback TCP 1235 and PAIR
+  served its OpenAI-compatible facade on TCP 1234.
+- Downloaded and loaded SmolLM2-135M-Instruct Q4_K_M through the broker and
+  streamed CPU inference through PAIR before and after container recreation.
+  The executable and GGUF persisted in `/state/.lmstudio`. Start and stop
+  worked through the CLI, and the health check accepted an intentional stop.
+  After recreation, the health check passed with both managed proxies enabled.
+- Remote install from a paired desktop client and GPU inference on Unraid
+  still need validation.

@@ -142,7 +142,40 @@ node, or through a paired client.
 The `llamacpp` command also supports `start`, `stop`, `status`, and `load MODEL`.
 Stop the managed router before disabling llama.cpp in the container settings.
 
-### Engine and model storage
+## Experimental PAIR-managed LM Studio
+
+Set `PAIR_ENABLE_LMSTUDIO=true` in `.env` or set **Enable managed LM Studio**
+to `true` in Unraid. On a node without local Ollama, also set
+`PAIR_REQUIRE_OLLAMA=false` and `PAIR_EXPECT_PROXY_PORT=0`. On this test branch,
+build the image locally with `./build.sh` before applying the settings.
+
+PAIR manages the headless `llmster` daemon. It downloads the vendor installer
+on demand and keeps the runtime and models under `/state/.lmstudio`. Its
+bootstrap uses a private temporary directory on `/state`, so the appdata mount
+needs room to download and extract the installer and must allow execution. Reserve
+TCP `1234` for the OpenAI-compatible proxy and loopback TCP `1235` for the
+managed backend. Restrict the proxy port to loopback and your trusted LAN for
+IPv4 and IPv6. If you change the proxy port in PAIR, set
+`PAIR_EXPECT_LMSTUDIO_PROXY_PORT` to the same port or `0` to accept any ready port.
+
+Use these commands from the container Console. Replace `org/model` with a
+Hugging Face GGUF repository and `MODEL_KEY` with the key shown by `models`.
+
+```bash
+python3 /app/admin.py lmstudio install
+python3 /app/admin.py lmstudio pull org/model
+python3 /app/admin.py lmstudio models
+python3 /app/admin.py lmstudio load MODEL_KEY
+```
+
+Use the LM Studio endpoint shown by PAIR to send a request. Give PAIR a few
+seconds to discover a newly downloaded model before sending its first request.
+The command also supports `start`, `stop`, and `status`. Stop the daemon before
+disabling LM Studio in the container settings. CUDA requires a compatible LM
+Studio runtime, host driver, and GPU access through the NVIDIA Compose override
+or Unraid template.
+
+## Engine and model storage
 
 The Unraid template maps `/mnt/user/nvpair` to `/storage`. Startup creates
 `engines/` and `models/llamacpp/` inside that share, assigning only those
@@ -211,8 +244,8 @@ PAIR_STORAGE_DIR=/mnt/user/nvpair docker compose -f compose.yml -f examples/engi
 
 `./build.sh` builds the Linux/amd64 image locally and uses [VERSION](VERSION)
 for both registry tags and the OCI version label. It produces
-`greggee/nvpair-container:1.2.0-1` and
-`ghcr.io/ggee/nvpair-container:1.2.0-1`. Compose and the Unraid template
+`greggee/nvpair-container:1.2.0-alpha3` and
+`ghcr.io/ggee/nvpair-container:1.2.0-alpha3`. Compose and the Unraid template
 use the GHCR tag.
 Builds use a digest-pinned Python base and verify the official archive SHA-256
 before extraction.

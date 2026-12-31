@@ -13,18 +13,24 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 
 SOCKET = "/state/control.sock"
-LLAMACPP_DOWNLOAD_TIMEOUT = 7200
+MANAGED_DOWNLOAD_TIMEOUT = 7200
+MANAGED_ENGINES = {
+    "llamacpp": ("llama.cpp router", "PAIR_EXPECT_LLAMACPP_PROXY_PORT", "8080"),
+    "lmstudio": ("LM Studio server", "PAIR_EXPECT_LMSTUDIO_PROXY_PORT", "1234"),
+}
 
 
 def broker_timeout(method, params):
-    if isinstance(params, dict) and params.get("engine") == "llamacpp" and (
+    engine = params.get("engine") if isinstance(params, dict) else None
+    if isinstance(engine, str) and engine in MANAGED_ENGINES and (
         method == "engine:install"
         or (method == "engine:action" and params.get("action") == "pull_model")
     ):
-        return LLAMACPP_DOWNLOAD_TIMEOUT
+        return MANAGED_DOWNLOAD_TIMEOUT
     return 110
 
 
@@ -54,11 +60,12 @@ def require_ollama():
     return env_flag("PAIR_REQUIRE_OLLAMA", "true")
 
 
+def enabled_managed_engines():
+    return [engine for engine in MANAGED_ENGINES if env_flag(f"PAIR_ENABLE_{engine.upper()}", "false")]
+
+
 def proxy_engines():
-    engines = ["ollama"]
-    if env_flag("PAIR_ENABLE_LLAMACPP", "false"):
-        engines.append("llamacpp")
-    return engines
+    return ["ollama", *enabled_managed_engines()]
 
 
 def check_proxy(engine, key, default):
@@ -77,20 +84,22 @@ def health():
         if not (status.get("healthy") and status.get("running") and status.get("port") == port):
             raise RuntimeError(f"local Ollama not healthy on port {port}")
     check_proxy("ollama", "PAIR_EXPECT_PROXY_PORT", "11435")
-    if "llamacpp" in proxy_engines():
-        check_proxy("llamacpp", "PAIR_EXPECT_LLAMACPP_PROXY_PORT", "8080")
-        status = checked_rpc("engine:status", {"engine": "llamacpp"}, timeout=5)
+    for engine in enabled_managed_engines():
+        label, key, default = MANAGED_ENGINES[engine]
+        check_proxy(engine, key, default)
+        status = checked_rpc("engine:status", {"engine": engine}, timeout=5)
         # Allow first-time installation and deliberate stops while keeping the proxy usable.
         if (status.get("enabled") or status.get("running")) and not status.get("healthy"):
-            raise RuntimeError("local llama.cpp router is unhealthy")
+            raise RuntimeError(f"local {label} is unhealthy")
 
 
 def initialize():
     # Fail early on invalid settings, without launching the upstream workers.
     require_ollama()
     proxy_engines()
-    for key, default in (("PAIR_OLLAMA_PORT", "11434"), ("PAIR_EXPECT_PROXY_PORT", "11435"),
-                         ("PAIR_EXPECT_LLAMACPP_PROXY_PORT", "8080")):
+    ports = [("PAIR_OLLAMA_PORT", "11434"), ("PAIR_EXPECT_PROXY_PORT", "11435")]
+    ports.extend((key, default) for _, key, default in MANAGED_ENGINES.values())
+    for key, default in ports:
         port = int(os.environ.get(key, default))
         if not (0 <= port <= 65535) or (key == "PAIR_OLLAMA_PORT" and port == 0):
             raise ValueError(f"invalid {key}")
@@ -108,9 +117,18 @@ def initialize():
 def serve():
     os.umask(0o077)
     initialize()
+    engines = proxy_engines()
+    if "lmstudio" not in engines:
+        return supervise(engines)
+    # The vendor installer executes its bootstrap from TMPDIR, while Docker's /tmp is noexec.
+    with tempfile.TemporaryDirectory(dir=Path(SOCKET).parent, prefix=".nvpair-lmstudio-") as scratch:
+        return supervise(engines, {**os.environ, "TMPDIR": scratch})
+
+
+def supervise(engines, env=None):
     broker = subprocess.Popen(
-        ["./nvpair-ui-broker", "--proxy-engines", ",".join(proxy_engines())],
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1,
+        ["./nvpair-ui-broker", "--proxy-engines", ",".join(engines)],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1, env=env,
     )
     pending, events = {}, collections.deque(maxlen=500)
     lock = threading.Lock()
