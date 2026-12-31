@@ -219,7 +219,11 @@ before extraction.
 
 To publish to GHCR, build the image, sign in to `ghcr.io` with your GitHub
 username and a classic personal access token with `write:packages`, then run
-`./publish.sh`. The script pushes the GHCR tag for the version in `VERSION`.
+`./publish.sh`. To publish the same build to Docker Hub, sign in to Docker Hub
+and run `./publish.sh dockerhub`. Both commands use the tag in `VERSION`.
+If Docker Desktop reports that Docker is unavailable in the current WSL distro,
+the script uses the Windows Docker CLI. Sign in to each registry from Windows
+when using that fallback.
 
 For a release, update `VERSION`, the Compose and Unraid image references, and
 the Dockerfile's default `NVPAIR_VERSION` used by direct Docker and Compose builds.
