@@ -142,11 +142,46 @@ node, or through a paired client.
 The `llamacpp` command also supports `start`, `stop`, `status`, and `load MODEL`.
 Stop the managed router before disabling llama.cpp in the container settings.
 
-### Engine and model storage
+## Experimental PAIR-managed LM Studio
+
+Set `PAIR_ENABLE_LMSTUDIO=true` in `.env` or set **Enable managed LM Studio**
+to `true` in Unraid. On a node without local Ollama, also set
+`PAIR_REQUIRE_OLLAMA=false` and `PAIR_EXPECT_PROXY_PORT=0`.
+
+PAIR manages the headless `llmster` daemon. It downloads the vendor installer
+on demand and keeps the runtime under `/state/.lmstudio`. With `/storage`
+mounted, startup places model downloads in `/storage/models/lmstudio`.
+Without that mount, models are stored in `/state/.lmstudio/models`. The
+bootstrap uses a private temporary directory on `/state`, so the appdata mount
+needs room to download and extract the installer and must allow execution. Reserve
+TCP `1234` for the OpenAI-compatible proxy and loopback TCP `1235` for the
+managed backend. Restrict the proxy port to loopback and your trusted LAN for
+IPv4 and IPv6. If PAIR uses a different proxy port, set
+`PAIR_EXPECT_LMSTUDIO_PROXY_PORT` to that port or `0` to accept any ready port.
+
+Use these commands from the container Console. Replace `org/model` with a
+Hugging Face GGUF repository and `MODEL_KEY` with the key shown by `models`.
+
+```bash
+python3 /app/admin.py lmstudio install
+python3 /app/admin.py lmstudio pull org/model
+python3 /app/admin.py lmstudio models
+python3 /app/admin.py lmstudio load MODEL_KEY
+```
+
+Use the LM Studio endpoint shown by PAIR to send a request. Give PAIR a few
+seconds to discover a newly downloaded model before sending its first request.
+The command also supports `start`, `stop`, and `status`. Stop the daemon before
+disabling LM Studio in the container settings. CUDA requires a compatible LM
+Studio runtime, host driver, and GPU access through the NVIDIA Compose override
+or Unraid template.
+
+## Engine and model storage
 
 The Unraid template maps `/mnt/user/nvpair` to `/storage`. Startup creates
-`engines/` and `models/llamacpp/` inside that share, assigning only those
-subdirectories (including `models/`) to UID/GID `10002:10002` with mode `0700`.
+`engines/`, `models/llamacpp/`, and, when LM Studio is enabled,
+`models/lmstudio/` inside that share. Startup sets these subdirectories and
+`models/` to UID/GID `10002:10002` with mode `0700`.
 The share root's ownership and permissions are preserved. Existing contents are
 not recursively re-owned. Use dedicated storage for one node.
 
@@ -157,6 +192,7 @@ internal symlinks so upstream can keep its expected paths:
 | --- | --- | --- |
 | `/state/config/Nvidia Corporation/Personal AI Router/engine-bin` | `/storage/engines` | `/mnt/user/nvpair/engines` |
 | `/state/.llamacpp` | `/storage/models/llamacpp` | `/mnt/user/nvpair/models/llamacpp` |
+| `/state/.lmstudio/models` (LM Studio enabled) | `/storage/models/lmstudio` | `/mnt/user/nvpair/models/lmstudio` |
 
 For Compose, set `PAIR_STORAGE_DIR` in `.env` to a dedicated absolute path outside
 appdata, then use:
@@ -181,8 +217,13 @@ automatic data migration is performed. Restore the `/storage` mapping if startup
 reports that a link requires it. Legacy nested mounts remain supported when
 `/storage` is absent, but must not be combined with the new layout.
 
-Importing a template does not update an existing container's settings. This layout
-has automated and Docker checks but has not been validated on Unraid.
+If you added a separate mount at `/state/.lmstudio/models` during alpha3
+testing, remove that mapping when using `/storage`. Models already in
+`/mnt/user/nvpair/models/lmstudio` stay in place. If models were downloaded to
+appdata, follow the migration steps above for `.lmstudio/models` only.
+
+Importing a template does not update an existing container's settings.
+See [validation results](VALIDATION.md) for the Docker and Unraid checks.
 
 ## Experimental routing-only mode
 
@@ -211,8 +252,8 @@ PAIR_STORAGE_DIR=/mnt/user/nvpair docker compose -f compose.yml -f examples/engi
 
 `./build.sh` builds the Linux/amd64 image locally and uses [VERSION](VERSION)
 for both registry tags and the OCI version label. It produces
-`greggee/nvpair-container:1.2.0-1` and
-`ghcr.io/ggee/nvpair-container:1.2.0-1`. Compose and the Unraid template
+`greggee/nvpair-container:1.2.0-2` and
+`ghcr.io/ggee/nvpair-container:1.2.0-2`. Compose and the Unraid template
 use the GHCR tag.
 Builds use a digest-pinned Python base and verify the official archive SHA-256
 before extraction.
@@ -220,7 +261,8 @@ before extraction.
 To publish to GHCR, build the image, sign in to `ghcr.io` with your GitHub
 username and a classic personal access token with `write:packages`, then run
 `./publish.sh`. To publish the same build to Docker Hub, sign in to Docker Hub
-and run `./publish.sh dockerhub`. Both commands use the tag in `VERSION`.
+and run `./publish.sh dockerhub`. Each command pushes the tag in `VERSION`,
+then publishes the same image as `:latest` on the selected registry.
 If Docker Desktop reports that Docker is unavailable in the current WSL distro,
 the script uses the Windows Docker CLI. Sign in to each registry from Windows
 when using that fallback.
@@ -231,10 +273,9 @@ For a wrapper-only release, change the suffix and keep `PAIR_VERSION` and
 `PAIR_SHA256` together at their current values. For an upstream upgrade, update
 both pins and the notices. Build and validate using isolated state.
 
-The original adopted-Ollama wrapper was validated on an Ubuntu AMD host. This
-portable derivative has automated tests; Unraid deployment, NVIDIA telemetry,
-and router-only inference still require host validation. No production service
-is modified by creating or testing this repository.
+The original adopted-Ollama wrapper was validated on an Ubuntu AMD host.
+See [validation results](VALIDATION.md) for the tested Unraid deployments
+and the [roadmap](ROADMAP.md) for remaining checks.
 
 ## License
 

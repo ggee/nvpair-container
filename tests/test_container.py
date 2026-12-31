@@ -36,7 +36,8 @@ class HealthTests(unittest.TestCase):
         self.environment = patch.dict(os.environ, {
             "PAIR_REQUIRE_OLLAMA": "true", "PAIR_OLLAMA_PORT": "11434",
             "PAIR_EXPECT_PROXY_PORT": "11435", "PAIR_ENABLE_LLAMACPP": "false",
-            "PAIR_EXPECT_LLAMACPP_PROXY_PORT": "8080",
+            "PAIR_EXPECT_LLAMACPP_PROXY_PORT": "8080", "PAIR_ENABLE_LMSTUDIO": "false",
+            "PAIR_EXPECT_LMSTUDIO_PROXY_PORT": "1234",
         })
         self.environment.start()
         self.addCleanup(self.environment.stop)
@@ -102,6 +103,18 @@ class HealthTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "llamacpp proxy.*8080"):
                     supervisor.health()
 
+    def test_managed_facades_check_their_own_ports_and_engine_health(self):
+        with patch.dict(os.environ, {"PAIR_ENABLE_LLAMACPP": "true", "PAIR_ENABLE_LMSTUDIO": "true",
+                                     "PAIR_REQUIRE_OLLAMA": "false", "PAIR_EXPECT_LMSTUDIO_PROXY_PORT": "0"}):
+            self.assertEqual(supervisor.proxy_engines(), ["ollama", "llamacpp", "lmstudio"])
+            replies = [{"pong": True}, {"ready": True, "port": 11435},
+                       {"ready": True, "port": 8080}, {"installed": False},
+                       {"ready": True, "port": 1236}, {"enabled": True, "healthy": False}]
+            with patch.object(supervisor, "checked_rpc", side_effect=replies) as rpc:
+                with self.assertRaisesRegex(RuntimeError, "LM Studio server is unhealthy"):
+                    supervisor.health()
+                self.assertEqual(rpc.call_args.args, ("engine:status", {"engine": "lmstudio"}))
+
     def test_initialize_preserves_settings(self):
         with tempfile.TemporaryDirectory() as directory:
             with patch.dict(os.environ, {"XDG_CONFIG_HOME": directory}):
@@ -112,10 +125,28 @@ class HealthTests(unittest.TestCase):
                 supervisor.initialize()
                 self.assertEqual(json.loads(settings.read_text())["existing"], "preserved")
 
+    def test_lmstudio_bootstrap_uses_private_state_scratch(self):
+        with tempfile.TemporaryDirectory() as state:
+            def check_scratch(engines, env):
+                self.assertEqual(engines, ["ollama", "lmstudio"])
+                scratch = Path(env["TMPDIR"])
+                self.assertEqual(scratch.parent, Path(state))
+                self.assertEqual(scratch.stat().st_mode & 0o777, 0o700)
+                return 0
+
+            # serve() changes the process umask. Keep that local to the real entry point.
+            with (patch.dict(os.environ, {"PAIR_ENABLE_LMSTUDIO": "true"}),
+                  patch.object(supervisor, "SOCKET", str(Path(state) / "control.sock")),
+                  patch.object(supervisor, "initialize"), patch.object(supervisor.os, "umask"),
+                  patch.object(supervisor, "supervise", side_effect=check_scratch)):
+                self.assertEqual(supervisor.serve(), 0)
+            self.assertEqual(list(Path(state).iterdir()), [])
+
     def test_invalid_configuration(self):
         for key, value in (("PAIR_REQUIRE_OLLAMA", "typo"), ("PAIR_OLLAMA_PORT", "0"),
                            ("PAIR_EXPECT_PROXY_PORT", "65536"), ("PAIR_ENABLE_LLAMACPP", "yes"),
-                           ("PAIR_EXPECT_LLAMACPP_PROXY_PORT", "-1")):
+                           ("PAIR_EXPECT_LLAMACPP_PROXY_PORT", "-1"), ("PAIR_ENABLE_LMSTUDIO", "yes"),
+                           ("PAIR_EXPECT_LMSTUDIO_PROXY_PORT", "65536")):
             with self.subTest(key=key), patch.dict(os.environ, {key: value}):
                 with self.assertRaises(ValueError):
                     supervisor.initialize()
@@ -150,15 +181,26 @@ class ArchiveTests(unittest.TestCase):
 class AdministrationTests(unittest.TestCase):
     def test_llamacpp_pull_requires_a_cached_model(self):
         model = "example/model:Q4_K_M"
+        args = SimpleNamespace(command="llamacpp", operation="pull", model=model)
         with patch.dict(os.environ, {"PAIR_ENABLE_LLAMACPP": "true"}):
             with patch.object(admin, "checked_rpc", side_effect=[{"success": True}, {"data": []}]):
                 with self.assertRaisesRegex(RuntimeError, "model cache"):
-                    admin.llamacpp_command(SimpleNamespace(operation="pull", model=model), None)
+                    admin.engine_command(args, None)
             inventory = {"data": [{"id": model, "status": {"value": "unloaded"}}]}
             with patch.object(admin, "checked_rpc", side_effect=[{"success": True}, inventory]):
                 with patch("sys.stdout", new_callable=io.StringIO) as output:
-                    admin.llamacpp_command(SimpleNamespace(operation="pull", model=model), None)
+                    admin.engine_command(args, None)
                 self.assertEqual(json.loads(output.getvalue()), {"success": True})
+
+    def test_lmstudio_pull_uses_lms_model_reference_and_download_timeout(self):
+        model = "example/model@q4_k_m"
+        args = SimpleNamespace(command="lmstudio", operation="pull", model=model)
+        with patch.dict(os.environ, {"PAIR_ENABLE_LMSTUDIO": "true"}), patch("sys.stdout", new_callable=io.StringIO):
+            with patch.object(admin, "checked_rpc", return_value={"output": "downloaded"}) as rpc:
+                admin.engine_command(args, None)
+        rpc.assert_called_once_with("engine:action", {
+            "engine": "lmstudio", "action": "pull_model", "params": {"model": model},
+        }, timeout=supervisor.MANAGED_DOWNLOAD_TIMEOUT + 5)
 
     def test_unix_rpc_round_trip_and_error(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -195,6 +237,8 @@ class AdministrationTests(unittest.TestCase):
         self.assertEqual(configs["NVIDIA_VISIBLE_DEVICES"], "void")
         self.assertEqual(configs["PAIR_ENABLE_LLAMACPP"], "false")
         self.assertEqual(configs["PAIR_EXPECT_LLAMACPP_PROXY_PORT"], "8080")
+        self.assertEqual(configs["PAIR_ENABLE_LMSTUDIO"], "false")
+        self.assertEqual(configs["PAIR_EXPECT_LMSTUDIO_PROXY_PORT"], "1234")
         self.assertEqual(configs["/storage"], "/mnt/user/nvpair")
 
 

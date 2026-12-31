@@ -129,6 +129,50 @@ class StateInitializationTests(unittest.TestCase):
                 else:
                     self.assertEqual(os.readlink(original), str(Path(directory) / "elsewhere"))
 
+    def test_lmstudio_share_links_only_models_and_preserves_them_on_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            state, storage, mounts = self.storage_layout(directory)
+            home = state / ".lmstudio"
+            entrypoint.prepare_engine_storage(state, os.getuid(), os.getgid(), mounts, storage)
+            self.assertFalse(home.exists())
+            self.assertFalse((storage / "models/lmstudio").exists())
+
+            home.mkdir()
+            runtime = home / "llmster"
+            runtime.write_bytes(b"runtime")
+            (home / "models").mkdir()
+            target = storage / "models/lmstudio"
+            for attempt in range(2):
+                entrypoint.prepare_engine_storage(
+                    state, os.getuid(), os.getgid(), mounts, storage, lmstudio_enabled=True
+                )
+                self.assertFalse(home.is_symlink())
+                self.assertEqual((home / "models").resolve(), target)
+                self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o700)
+                self.assertEqual(runtime.read_bytes(), b"runtime")
+                if attempt == 0:
+                    (home / "models/test.gguf").write_bytes(b"model")
+                self.assertEqual((target / "test.gguf").read_bytes(), b"model")
+            mounts.write_text("")
+            with self.assertRaisesRegex(RuntimeError, "restore the /storage mount"):
+                entrypoint.prepare_engine_storage(
+                    state, os.getuid(), os.getgid(), mounts, storage, lmstudio_enabled=True
+                )
+
+    def test_lmstudio_share_refuses_to_hide_existing_appdata_models(self):
+        with tempfile.TemporaryDirectory() as directory:
+            state, storage, mounts = self.storage_layout(directory)
+            models = state / ".lmstudio/models"
+            models.mkdir(parents=True)
+            model = models / "existing.gguf"
+            model.write_bytes(b"keep")
+            with self.assertRaisesRegex(RuntimeError, r"migrate it manually to .*/models/lmstudio"):
+                entrypoint.prepare_engine_storage(
+                    state, os.getuid(), os.getgid(), mounts, storage, lmstudio_enabled=True
+                )
+            self.assertEqual(model.read_bytes(), b"keep")
+            self.assertFalse(models.is_symlink())
+
     def test_share_rejects_symlinked_storage_subdirectory(self):
         with tempfile.TemporaryDirectory() as directory:
             state, storage, mounts = self.storage_layout(directory)
@@ -149,9 +193,12 @@ class StateInitializationTests(unittest.TestCase):
                 entrypoint.prepare_engine_storage(state, os.getuid(), os.getgid(), mounts, storage)
 
     def test_share_and_legacy_mounts_cannot_be_combined(self):
-        with tempfile.TemporaryDirectory() as directory:
-            state, storage, mounts = self.storage_layout(directory)
-            with mounts.open("a") as stream:
-                stream.write(f"2 0 0:2 / {state}/.llamacpp rw - ext4 /dev/test rw\n")
-            with self.assertRaisesRegex(RuntimeError, "remove the old"):
-                entrypoint.prepare_engine_storage(state, os.getuid(), os.getgid(), mounts, storage)
+        for model_path in (".llamacpp", ".lmstudio/models"):
+            with self.subTest(model_path=model_path), tempfile.TemporaryDirectory() as directory:
+                state, storage, mounts = self.storage_layout(directory)
+                with mounts.open("a") as stream:
+                    stream.write(f"2 0 0:2 / {state / model_path} rw - ext4 /dev/test rw\n")
+                with self.assertRaisesRegex(RuntimeError, "remove the old mount"):
+                    entrypoint.prepare_engine_storage(
+                        state, os.getuid(), os.getgid(), mounts, storage, lmstudio_enabled=True
+                    )

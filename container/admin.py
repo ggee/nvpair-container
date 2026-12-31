@@ -5,7 +5,7 @@ import getpass
 import json
 import sys
 
-from supervisor import broker_timeout, checked_rpc, proxy_engines
+from supervisor import MANAGED_ENGINES, broker_timeout, checked_rpc, enabled_managed_engines
 
 
 def pending():
@@ -24,10 +24,11 @@ def pending():
     return active
 
 
-def llamacpp_command(args, parser):
-    if "llamacpp" not in proxy_engines():
-        parser.error("llama.cpp requires PAIR_ENABLE_LLAMACPP=true")
-    params = {"engine": "llamacpp"}
+def engine_command(args, parser):
+    engine = args.command
+    if engine not in enabled_managed_engines():
+        parser.error(f"{MANAGED_ENGINES[engine][0]} requires PAIR_ENABLE_{engine.upper()}=true")
+    params = {"engine": engine}
     if args.operation in ("models", "pull", "load"):
         method = "engine:action"
         params["action"] = {"models": "list_models", "pull": "pull_model", "load": "load_model"}[args.operation]
@@ -38,9 +39,9 @@ def llamacpp_command(args, parser):
         if args.operation == "install":
             params["start"] = True
     result = checked_rpc(method, params, timeout=broker_timeout(method, params) + 5)
-    if args.operation == "pull":
+    if engine == "llamacpp" and args.operation == "pull":
         # PAIR 1.2.0 can report success even when the router did not cache a model.
-        inventory = checked_rpc("engine:action", {"engine": "llamacpp", "action": "list_models"})
+        inventory = checked_rpc("engine:action", {"engine": engine, "action": "list_models"})
         if not result.get("success") or not any(
             model["id"] == args.model and model.get("status", {}).get("value") != "downloading"
             for model in inventory.get("data", [])
@@ -54,15 +55,18 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     for command in ("status", "pending", "accept", "reject"):
         commands.add_parser(command)
-    llamacpp = commands.add_parser("llamacpp", help="manage the local llama.cpp router")
-    operations = llamacpp.add_subparsers(dest="operation", required=True)
-    for operation in ("install", "start", "stop", "status", "models"):
-        operations.add_parser(operation)
-    for operation in ("pull", "load"):
-        operations.add_parser(operation).add_argument("model")
+    engine_parsers = {}
+    for engine, (label, _, _) in MANAGED_ENGINES.items():
+        engine_parser = commands.add_parser(engine, help=f"manage the local {label}")
+        engine_parsers[engine] = engine_parser
+        operations = engine_parser.add_subparsers(dest="operation", required=True)
+        for operation in ("install", "start", "stop", "status", "models"):
+            operations.add_parser(operation)
+        for operation in ("pull", "load"):
+            operations.add_parser(operation).add_argument("model")
     args = parser.parse_args()
-    if args.command == "llamacpp":
-        llamacpp_command(args, llamacpp)
+    if args.command in engine_parsers:
+        engine_command(args, engine_parsers[args.command])
         return
     if args.command == "status":
         identity = checked_rpc("cluster:get-node-id")
@@ -74,10 +78,10 @@ def main():
             "engine": checked_rpc("engine:status", {"engine": "ollama"}),
             "proxy": checked_rpc("ollama-proxy:get-status"),
         }
-        if "llamacpp" in proxy_engines():
-            status["llamacpp"] = {
-                "engine": checked_rpc("engine:status", {"engine": "llamacpp"}),
-                "proxy": checked_rpc("llamacpp-proxy:get-status"),
+        for engine in enabled_managed_engines():
+            status[engine] = {
+                "engine": checked_rpc("engine:status", {"engine": engine}),
+                "proxy": checked_rpc(f"{engine}-proxy:get-status"),
             }
         print(json.dumps(status, indent=2))
         return

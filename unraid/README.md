@@ -1,6 +1,6 @@
 # Unraid deployment
 
-The template uses `ghcr.io/ggee/nvpair-container:1.2.0-1`. Use the
+The template uses `ghcr.io/ggee/nvpair-container:1.2.0-2`. Use the
 [template XML from this checkout](nvpair.xml) so its image tag and settings
 match this release. For a new installation, start with a fresh node identity
 and a unique hostname such as `PAIR-UNRAID`.
@@ -25,14 +25,15 @@ renaming does not require deleting state or creating a new pairing identity.
 1. For the default Ollama setup, install Ollama separately and bind its API to
    host loopback `127.0.0.1:11434`. Configure its NVIDIA compute access separately
    if needed. For a llama.cpp-only setup, set **Require local Ollama** to `false`
-   and **PAIR proxy port** to `0` before applying the template.
+   and **PAIR proxy port** to `0` before applying the template. Use the same
+   values for an LM Studio node without local Ollama.
 2. Copy `unraid/nvpair.xml` to the server as a local user template. From the
    checkout, run the following with `UNRAID_HOST` replaced by your server name
    or address. Then open **Docker → Add Container** and select the `nvpair`
    user template.
 
    ```bash
-   scp unraid/nvpair.xml root@UNRAID_HOST:/boot/config/plugins/dockerMan/templates-user/my-nvpair-1.2.0-1.xml
+   scp unraid/nvpair.xml root@UNRAID_HOST:/boot/config/plugins/dockerMan/templates-user/my-nvpair-1.2.0-2.xml
    ```
 3. Select your appdata location, default `/mnt/user/appdata/nvpair`. Docker creates
    a missing directory. Startup automatically assigns the directory to
@@ -42,14 +43,15 @@ renaming does not require deleting state or creating a new pairing identity.
    recursively. Never use a shared appdata directory or another node's state.
    Create a dedicated `nvpair` share and map **Engine and model storage**
    from `/mnt/user/nvpair` to `/storage`. Startup creates `engines/` and
-   `models/llamacpp/`, sets their ownership and permissions, and links the PAIR
-   paths to them. The share root's permissions are preserved. The default
+   `models/llamacpp/`, and `models/lmstudio/` when LM Studio is enabled. It
+   sets their ownership and permissions and links the PAIR paths to them.
+   The share root's permissions are preserved. The default
    backend is Ollama. If upgrading
    from the two-mount layout, remove the old engine/model mappings. See
    [storage and migration](../README.md#engine-and-model-storage) for existing
    files; nonempty directories in appdata require manual migration.
 4. For an existing installation, open its **Edit** page and set **Repository**
-   to `ghcr.io/ggee/nvpair-container:1.2.0-1`. Keep its `/state` and
+   to `ghcr.io/ggee/nvpair-container:1.2.0-2`. Keep its `/state` and
    `/storage` mappings so pairing and models persist. If the existing
    **Extra Parameters** still include `--user=10002:10002`, remove that flag
    and add the five initialization capabilities from the XML. Preserve the
@@ -97,6 +99,20 @@ pull a model from the container Console using the
 [managed llama.cpp commands](../README.md#optional-pair-managed-llamacpp).
 Allow proxy TCP `8080` only on loopback and the trusted LAN. The managed router
 uses loopback TCP `8081` by default.
+
+For experimental managed LM Studio, set **Enable managed LM Studio** to
+`true` or add `PAIR_ENABLE_LMSTUDIO=true` to an existing container. Allow
+proxy TCP `1234` on loopback and the trusted LAN, and leave TCP `1235` free
+for the loopback backend. If PAIR selects a different proxy port, restrict
+that port and set **LM Studio proxy port** to the selected port or `0`.
+The runtime stays in appdata under
+`/state/.lmstudio`. Startup creates `/mnt/user/nvpair/models/lmstudio` for
+downloads using the existing **Engine and model storage** mapping. If you
+previously added a separate LM Studio model mount or downloaded models to
+appdata, see [storage and migration](../README.md#engine-and-model-storage).
+Follow the
+[managed LM Studio commands](../README.md#experimental-pair-managed-lm-studio)
+to install `llmster` and test inference.
 
 For telemetry, run this in the container Console, then inspect the node in
 Windows PAIR during a short Ollama generation:

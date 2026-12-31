@@ -140,3 +140,44 @@ local only; no image was published and no host service was deployed.
 - Previewed the revised template in Unraid's Add Container form. A fresh
   template installation, streamed cross-node inference, and post-recreation
   inference with the same stored model still need separate Unraid tests.
+
+## Experimental PAIR-managed LM Studio in `1.2.0-alpha3`
+
+- All 27 Python tests passed. Validated Compose, including the NVIDIA and
+  external storage settings, and parsed the Unraid template XML.
+- On Linux/amd64 under Docker Desktop, PAIR installed and started
+  `llmster 0.1.6-1` with a read-only root filesystem, no published ports, and
+  no GPU access. The backend reported healthy on loopback TCP 1235 and PAIR
+  served its OpenAI-compatible facade on TCP 1234.
+- Downloaded and loaded SmolLM2-135M-Instruct Q4_K_M through the broker and
+  streamed CPU inference through PAIR before and after container recreation.
+  The executable and GGUF persisted in `/state/.lmstudio`. Start and stop
+  worked through the CLI, and the health check accepted an intentional stop.
+  After recreation, the health check passed with both managed proxies enabled.
+
+### Automatic LM Studio model storage
+
+- All 29 Python tests passed, and the Compose configurations and Unraid XML
+  validated. The tests cover startup creating the model directory, preserving
+  existing models, and rejecting conflicting nested mounts.
+- On an isolated Docker Desktop node with fresh state and storage volumes,
+  startup linked `/state/.lmstudio/models` to `/storage/models/lmstudio`.
+  PAIR installed `llmster` under `/state/.lmstudio` and downloaded
+  SmolLM2-135M-Instruct Q4_K_M to the storage volume. Streamed CPU inference
+  through PAIR passed before and after recreation with the same volumes.
+
+### Managed LM Studio on Unraid 7.4.1
+
+- Restarted the upgraded container on Tower with managed LM Studio enabled.
+  Startup created `/mnt/user/nvpair/models/lmstudio` with mode `0700` and
+  UID/GID `10002:10002`. The model path resolved to
+  `/storage/models/lmstudio` inside the container. Pairing persisted, and
+  Ollama and llama.cpp stayed healthy.
+- Enabled managed LM Studio from the paired REDBARN desktop and downloaded
+  SmolLM2-135M-Instruct Q8_0. Verified the GGUF on Tower's storage share.
+  REDBARN sent a chat request through its local PAIR endpoint at
+  `127.0.0.1:1234` and received a response. The Jobs view showed
+  **Requested from REDBARN** and **Ran on Tower**. Tower's LM Studio proxy was
+  ready on TCP 1236.
+- GPU offload and inference after recreating the Unraid container with the
+  downloaded model still need validation.
