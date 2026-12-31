@@ -249,8 +249,9 @@ TCP port and use that in the address.
 
 The page shows pairing and online state, engine health, model inventories,
 local backend and proxy ports, and the latest 20 jobs with their origin and
-serving node. It refreshes from the running PAIR broker every few seconds. The web
-listener uses unauthenticated HTTP on IPv4. Restrict the selected port to
+serving node. **Filter jobs** shows the newest 20 jobs matching the selected
+statuses from the broker's retained history. The page refreshes every few
+seconds. The web listener uses unauthenticated HTTP on IPv4. Restrict the port to
 your trusted LAN in the host firewall and leave internet port forwarding off.
 
 ## Development and verification

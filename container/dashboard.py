@@ -15,6 +15,12 @@ ASSETS = {
     "/dashboard.js": ("dashboard.js", "text/javascript; charset=utf-8"),
 }
 ENGINE_NAMES = {"ollama": "Ollama", "llamacpp": "llama.cpp", "lmstudio": "LM Studio", "vllm": "vLLM"}
+JOB_LIMIT = 20
+JOB_GROUPS = {
+    "pending": "active", "queued": "active", "running": "active",
+    "completed": "completed", "failed": "failed",
+    "canceled": "cancelled", "cancelled": "cancelled",
+}
 UNAVAILABLE = (503, b'{"error":"PAIR status is temporarily unavailable"}')
 
 
@@ -28,6 +34,37 @@ def model_inventory(inventory, engine):
         {"name": name, "loaded": None if loaded is None else name in loaded}
         for name in sorted(set((available or []) + (downloaded or []) + (loaded or [])), key=str.casefold)
     ]
+
+
+def recent_jobs(workloads, names):
+    counts = dict.fromkeys(JOB_GROUPS.values(), 0)
+    recent, history = [], []
+    ordered = sorted(workloads, key=lambda job: job.get("createdAt") or 0, reverse=True)
+    for index, job in enumerate(ordered):
+        group = JOB_GROUPS.get(job.get("state"))
+        if group:
+            counts[group] += 1
+        # Retain enough entries for any combination of filters to fill the list.
+        in_history = group is not None and counts[group] <= JOB_LIMIT
+        if index >= JOB_LIMIT and not in_history:
+            continue
+        entry = {
+            "model": job.get("model"),
+            "engine": ENGINE_NAMES.get(job.get("engine"), job.get("engine")),
+            "state": job.get("state"),
+            "group": group,
+            "from": names.get(job.get("originatedFrom")),
+            "ranOn": names.get(job.get("scheduledOn")),
+            "time": job.get("completedAt") or job.get("startedAt") or job.get("createdAt"),
+        }
+        if index < JOB_LIMIT:
+            recent.append(entry)
+        if in_history:
+            history.append(entry)
+    return {
+        "jobs": recent, "jobHistory": history, "jobCounts": counts,
+        "jobLimit": JOB_LIMIT, "jobTotal": len(workloads), "activeJobs": counts["active"],
+    }
 
 
 def snapshot(rpc, engines):
@@ -92,22 +129,12 @@ def snapshot(rpc, engines):
         })
 
     workloads = read("workloads:get-initial")["workloads"]
-    recent = sorted(workloads, key=lambda job: job.get("createdAt") or 0, reverse=True)[:20]
-    jobs = [{
-        "model": job.get("model"),
-        "engine": ENGINE_NAMES.get(job.get("engine"), job.get("engine")),
-        "state": job.get("state"),
-        "from": names.get(job.get("originatedFrom")),
-        "ranOn": names.get(job.get("scheduledOn")),
-        "time": job.get("completedAt") or job.get("startedAt") or job.get("createdAt"),
-    } for job in recent]
     return {
         "name": local_name,
         "updatedAt": datetime.now(timezone.utc).isoformat(),
         "nodes": nodes,
         "engines": local_engines,
-        "jobs": jobs,
-        "activeJobs": sum(job.get("state") in ("pending", "queued", "running") for job in workloads),
+        **recent_jobs(workloads, names),
     }
 
 

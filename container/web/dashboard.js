@@ -2,6 +2,8 @@ const byId = (id) => document.getElementById(id);
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" });
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const staleAfter = 20000;
+const jobFilters = [...byId("job-filter-options").querySelectorAll("input")];
+let latestJobs = null;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -136,8 +138,20 @@ function jobCard(job) {
   return card;
 }
 
-function renderJobs(jobs) {
-  byId("job-list").replaceChildren(...jobs.map((job) => {
+function renderJobs() {
+  if (!latestJobs) return;
+  const chosen = new Set(jobFilters.filter((input) => input.checked).map((input) => input.value));
+  const all = chosen.size === jobFilters.length;
+  const { jobs, jobHistory, jobCounts, jobLimit, jobTotal } = latestJobs;
+  const visible = all ? jobs : jobHistory.filter((job) => chosen.has(job.group)).slice(0, jobLimit);
+  const matching = all ? jobTotal : [...chosen].reduce((total, group) => total + jobCounts[group], 0);
+  for (const count of byId("job-filter-options").querySelectorAll("[data-job-count]")) {
+    count.textContent = jobCounts[count.dataset.jobCount];
+  }
+  byId("jobs-count").hidden = matching <= visible.length;
+  byId("jobs-count").textContent = `Showing ${visible.length} of ${matching}`;
+
+  byId("job-list").replaceChildren(...visible.map((job) => {
     const item = document.createElement("tr");
     for (const value of [job.model, job.engine, job.state, job.from, job.ranOn]) {
       item.append(element("td", value || "—"));
@@ -147,14 +161,15 @@ function renderJobs(jobs) {
     item.append(timestamp);
     return item;
   }));
-  byId("job-cards").replaceChildren(...jobs.map(jobCard));
-  byId("job-table").hidden = jobs.length === 0;
-  byId("job-cards").hidden = jobs.length === 0;
-  byId("no-jobs").hidden = jobs.length > 0;
-  byId("no-jobs").textContent = "No inference jobs reported.";
+  byId("job-cards").replaceChildren(...visible.map(jobCard));
+  byId("job-table").hidden = visible.length === 0;
+  byId("job-cards").hidden = visible.length === 0;
+  byId("no-jobs").hidden = visible.length > 0;
+  byId("no-jobs").textContent = all ? "No inference jobs reported." : "No jobs match the selected statuses.";
 }
 
-function render({ nodes, engines, jobs, activeJobs, updatedAt }) {
+function render(snapshot) {
+  const { nodes, engines, activeJobs, updatedAt } = snapshot;
   const online = nodes.filter((node) => node.online).length;
   byId("node-count").textContent = `${nodes.length} ${nodes.length === 1 ? "node" : "nodes"}`;
   byId("online-count").textContent = `${online} online · ${nodes.length - online} offline`;
@@ -169,7 +184,8 @@ function render({ nodes, engines, jobs, activeJobs, updatedAt }) {
   renderInventoryPanel("node-list", peers, nodeCard, "No remote nodes paired.");
   renderInventoryPanel("local-node", local ? [local] : [], nodeHeader, "Local node details unavailable.");
   renderInventoryPanel("engine-list", engines, localEngine, "No local engines reported.");
-  renderJobs(jobs);
+  latestJobs = snapshot;
+  renderJobs();
   byId("last-update").textContent = "Updated ";
   byId("last-update").append(jobTime(updatedAt));
 }
@@ -209,5 +225,6 @@ async function refresh() {
 }
 
 byId("refresh").addEventListener("click", refresh);
+byId("job-filter-options").addEventListener("change", renderJobs);
 refresh();
 setInterval(refresh, 5000);

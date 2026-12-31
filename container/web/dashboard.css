@@ -103,6 +103,30 @@ td { border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 th:first-child, td:first-child { padding-left: 20px; }
 td:last-child { white-space: nowrap; }
 #no-jobs { padding: 16px 20px; }
+.jobs-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 20px; border-bottom: 1px solid var(--line);
+}
+.jobs-header h2 { padding: 0; border: 0; }
+#jobs-count { margin-top: 3px; font-size: .78rem; }
+.job-filter { position: relative; }
+.job-filter summary {
+  cursor: pointer; padding: 6px 10px; border: 1px solid var(--line);
+  border-radius: 7px; background: #111925; font-size: .85rem; white-space: nowrap;
+}
+.job-filter summary::marker { color: var(--accent); }
+.job-filter fieldset {
+  position: absolute; z-index: 1; inset-inline-end: 0; top: calc(100% + 6px);
+  min-width: 170px; margin: 0; padding: 5px; border: 1px solid var(--line);
+  border-radius: 8px; background: #192333; box-shadow: 0 8px 18px #080d17b3;
+}
+.job-filter label {
+  display: flex; align-items: center; gap: 7px; padding: 7px 8px;
+  border-radius: 4px; cursor: pointer; font-size: .85rem;
+}
+.job-filter label:hover, .job-filter label:focus-within { background: #253449; }
+.job-filter input { margin: 0; accent-color: var(--accent); }
+.job-filter label span { margin-inline-start: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
 .job-cards { display: none; margin: 0; padding: 0; list-style: none; }
 .job-card { min-width: 0; padding: 13px 16px; }
 .job-card + .job-card { border-top: 1px solid var(--line); }

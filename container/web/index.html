@@ -48,7 +48,21 @@
       </section>
     </div>
     <section id="jobs" aria-labelledby="jobs-title">
-      <h2 id="jobs-title">Recent jobs</h2>
+      <div class="jobs-header">
+        <div>
+          <h2 id="jobs-title">Recent jobs</h2>
+          <p id="jobs-count" hidden></p>
+        </div>
+        <details class="job-filter">
+          <summary>Filter jobs</summary>
+          <fieldset id="job-filter-options" aria-label="Job status">
+            <label><input type="checkbox" value="active" checked>Active <span data-job-count="active"></span></label>
+            <label><input type="checkbox" value="completed" checked>Completed <span data-job-count="completed"></span></label>
+            <label><input type="checkbox" value="failed" checked>Failed <span data-job-count="failed"></span></label>
+            <label><input type="checkbox" value="cancelled" checked>Cancelled <span data-job-count="cancelled"></span></label>
+          </fieldset>
+        </details>
+      </div>
       <p id="no-jobs">Waiting for PAIR status…</p>
       <div id="job-table" class="table-wrap" hidden>
         <table>

@@ -208,3 +208,7 @@ local only; no image was published and no host service was deployed.
   showed four nodes with three online, three remote cards, and Tower's
   identity above its local engines. Also checked the standalone empty state
   and keyboard focus when a local engine changed status.
+- Verified all four Recent jobs filters at 320 px and 1130 px, including
+  selecting several statuses and keeping selections across refreshes.
+  The 32-test suite includes a 330-job fixture that checks the 20-job limit
+  and verifies failures older than the newest 20 still appear under Failed.

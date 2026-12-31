@@ -38,6 +38,29 @@ def broker(method, params=None, timeout=None):
 
 
 class DashboardTests(unittest.TestCase):
+    def test_job_filters_retain_older_matches_and_count_full_history(self):
+        workloads = [
+            {"state": "failed", "createdAt": index, "model": f"failure-{index}"}
+            for index in range(25)
+        ]
+        workloads += [
+            {"state": "completed", "createdAt": index}
+            for index in range(100, 400)
+        ]
+        workloads += [
+            {"state": state, "createdAt": 50 + index}
+            for index, state in enumerate(("queued", "pending", "running", "canceled", "cancelled"))
+        ]
+        result = dashboard.recent_jobs(workloads, {})
+        self.assertEqual(len(result["jobs"]), 20)
+        self.assertTrue(all(job["state"] == "completed" for job in result["jobs"]))
+        self.assertEqual(result["jobTotal"], 330)
+        self.assertEqual(result["activeJobs"], 3)
+        self.assertEqual(result["jobCounts"], {"active": 3, "completed": 300, "failed": 25, "cancelled": 2})
+        failures = [job["model"] for job in result["jobHistory"] if job["group"] == "failed"]
+        self.assertEqual(failures, [f"failure-{index}" for index in range(24, 4, -1)])
+        self.assertEqual(len(result["jobHistory"]), 45)
+
     def test_snapshot_reports_paired_nodes_and_routes_without_private_fields(self):
         result = dashboard.snapshot(broker, ["ollama"])
         local, peer, offline = result["nodes"]
@@ -84,3 +107,5 @@ class DashboardTests(unittest.TestCase):
                 self.assertLess(time.monotonic(), deadline)
                 time.sleep(0.02)
             self.assertEqual(body["name"], "Test node")
+            self.assertEqual(body["jobs"], body["jobHistory"])
+            self.assertEqual(body["jobCounts"]["completed"], 1)
