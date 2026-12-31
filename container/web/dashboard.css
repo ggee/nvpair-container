@@ -48,6 +48,7 @@ main { padding-block: 40px 64px; }
   gap: 14px; flex-wrap: wrap; margin-bottom: 24px;
 }
 h1 { margin: 0 0 6px; font-size: clamp(1.9rem, 5vw, 2.6rem); letter-spacing: -.04em; }
+.build-version { font-size: .86rem; }
 .dashboard-status { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 12px; font-size: .86rem; }
 #connection[data-state="good"] { color: var(--accent); }
 #connection[data-state="error"] { color: var(--warn); }
