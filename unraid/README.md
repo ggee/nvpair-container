@@ -116,9 +116,11 @@ to install `llmster` and test inference.
 
 To open the read-only dashboard, set **Enable read-only dashboard** to `true`.
 For an existing container, add `PAIR_ENABLE_DASHBOARD=true` as a Variable.
-Open `http://UNRAID_HOST:8765/`. Set **Dashboard port**
-(`PAIR_DASHBOARD_PORT`) if TCP 8765 is already in use. Allow access to the
-selected port from the trusted LAN only.
+In **Advanced View**, set **WebUI** to `http://[IP]:8765/` if the field is blank.
+Apply the changes, then click the container icon and select **WebUI**.
+If TCP 8765 is already in use, set **Dashboard port** (`PAIR_DASHBOARD_PORT`)
+to a free port and use the same number in **WebUI**. Unraid substitutes the
+host IP in the link. Allow access to the selected port from the trusted LAN only.
 
 For telemetry, run this in the container Console, then inspect the node in
 Windows PAIR during a short Ollama generation:
