@@ -5,13 +5,16 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import re
 import sys
 import threading
+from urllib.parse import parse_qs
 
 
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/dashboard.css": ("dashboard.css", "text/css; charset=utf-8"),
+    "/dashboard-models.js": ("dashboard-models.js", "text/javascript; charset=utf-8"),
     "/dashboard.js": ("dashboard.js", "text/javascript; charset=utf-8"),
 }
 ENGINE_NAMES = {"ollama": "Ollama", "llamacpp": "llama.cpp", "lmstudio": "LM Studio", "vllm": "vLLM"}
@@ -21,50 +24,111 @@ JOB_GROUPS = {
     "completed": "completed", "failed": "failed",
     "canceled": "cancelled", "cancelled": "cancelled",
 }
+JOB_STATUSES = frozenset(JOB_GROUPS.values())
 UNAVAILABLE = (503, b'{"error":"PAIR status is temporarily unavailable"}')
 
 
-def model_inventory(inventory, engine):
+def model_inventory(inventory, engine, routes=None):
     available = inventory.get("modelsByEngine", {}).get(engine)
     downloaded = inventory.get("downloadedByEngine", {}).get(engine)
     loaded = inventory.get("loadedByEngine", {}).get(engine)
-    if available is None and downloaded is None and loaded is None:
+    if available is None and downloaded is None and loaded is None and not routes:
         return None
     return [
-        {"name": name, "loaded": None if loaded is None else name in loaded}
-        for name in sorted(set((available or []) + (downloaded or []) + (loaded or [])), key=str.casefold)
+        {
+            "name": name,
+            "loaded": None if loaded is None else name in loaded,
+            "available": None if available is None else name in available,
+            "cached": None if downloaded is None else name in downloaded,
+            "routable": None if routes is None else name in routes,
+        }
+        for name in sorted(set((available or []) + (downloaded or []) + (loaded or [])) | (routes or set()),
+                           key=str.casefold)
     ]
 
 
-def recent_jobs(workloads, names):
+def hardware_info(info, now):
+    if not info:
+        return None
+    age = info.get("msSince")
+    sampled = now - age if info.get("telemetryValid") and isinstance(age, int) and 0 <= age <= now else None
+    cpu = info.get("cpu") or {}
+    memory = info.get("memory") or {}
+    return {
+        "observedAt": info.get("observedAt"),
+        "gpuSampleAt": sampled,
+        "cpu": {"name": cpu.get("name"), "cores": cpu.get("cores"), "usage": cpu.get("utilization_percent")},
+        "memory": {"total": memory.get("total_bytes"), "used": memory.get("used_bytes")},
+        "gpus": [{
+            "name": gpu.get("name"),
+            "total": gpu.get("vram_bytes"),
+            "used": gpu.get("vram_used_bytes") if sampled is not None else None,
+            "usage": gpu.get("utilization_percent") if sampled is not None else None,
+        } for gpu in info.get("GPUs") or []],
+    }
+
+
+def elapsed(begin, end):
+    if isinstance(begin, int) and isinstance(end, int) and 0 < begin <= end:
+        return end - begin
+    return None
+
+
+def job_history(workloads, names):
     counts = dict.fromkeys(JOB_GROUPS.values(), 0)
-    recent, history = [], []
+    history = []
     ordered = sorted(workloads, key=lambda job: job.get("createdAt") or 0, reverse=True)
-    for index, job in enumerate(ordered):
+    for job in ordered:
         group = JOB_GROUPS.get(job.get("state"))
         if group:
             counts[group] += 1
-        # Retain enough entries for any combination of filters to fill the list.
-        in_history = group is not None and counts[group] <= JOB_LIMIT
-        if index >= JOB_LIMIT and not in_history:
-            continue
-        entry = {
+        created, started, completed = (job.get(key) for key in ("createdAt", "startedAt", "completedAt"))
+        history.append({
             "model": job.get("model"),
             "engine": ENGINE_NAMES.get(job.get("engine"), job.get("engine")),
             "state": job.get("state"),
             "group": group,
             "from": names.get(job.get("originatedFrom")),
             "ranOn": names.get(job.get("scheduledOn")),
-            "time": job.get("completedAt") or job.get("startedAt") or job.get("createdAt"),
-        }
-        if index < JOB_LIMIT:
-            recent.append(entry)
-        if in_history:
-            history.append(entry)
+            "time": completed or started or created,
+            "queueMs": elapsed(created, started),
+            "runMs": elapsed(started, completed),
+        })
     return {
-        "jobs": recent, "jobHistory": history, "jobCounts": counts,
-        "jobLimit": JOB_LIMIT, "jobTotal": len(workloads), "activeJobs": counts["active"],
+        "jobs": history, "jobCounts": counts, "jobTotal": len(history), "activeJobs": counts["active"],
     }
+
+
+def jobs_page(snapshot, query="", groups=None, page=1):
+    query = query.casefold().strip()
+    matches = [
+        job for job in snapshot["jobs"]
+        if (groups is None or job["group"] in groups) and
+        (not query or any(query in (job[key] or "").casefold() for key in ("model", "from", "ranOn")))
+    ]
+    pages = max(1, (len(matches) + JOB_LIMIT - 1) // JOB_LIMIT)
+    page = min(page, pages)
+    start = (page - 1) * JOB_LIMIT
+    return {
+        **snapshot, "jobs": matches[start:start + JOB_LIMIT], "jobMatching": len(matches),
+        "jobPage": page, "jobPages": pages, "jobLimit": JOB_LIMIT,
+    }
+
+
+def service_alerts(errors, names):
+    alerts = []
+    for error in sorted(errors or [], key=lambda item: item.get("timestamp") or 0, reverse=True)[:20]:
+        message = error.get("message") or "PAIR reported a service alert."
+        message = re.sub(r"https?://\S+", "[URL omitted]", message, flags=re.IGNORECASE)
+        message = re.sub(r"\b(Bearer\s+|(?:api[_ -]?key|token|password|secret)\s*[:=]\s*)\S+",
+                         r"\1[redacted]", message, flags=re.IGNORECASE)
+        engine = error.get("engineType")
+        alerts.append({
+            "message": message[:500], "node": names.get(error.get("nodeId")),
+            "engine": ENGINE_NAMES.get(engine, engine), "severity": error.get("severity"),
+            "operation": error.get("operation"), "time": error.get("timestamp"),
+        })
+    return alerts
 
 
 def snapshot(rpc, engines):
@@ -73,18 +137,39 @@ def snapshot(rpc, engines):
 
     identity = read("cluster:get-node-id")
     members = read("nodes:get-initial")["nodes"]
+    discovery = read("discovery:get-nodes")["nodes"]
     peers = {
-        node["hostUuid"]: node for node in read("discovery:get-nodes")["nodes"]
+        node["hostUuid"]: node for node in discovery
         if node.get("hostUuid") and node.get("identityVerification") == "pinned" and node.get("trusted")
     }
     local_id = identity["nodeUuid"]
     local_name = identity["name"]
+    local_info = next((node.get("info") for node in discovery
+                       if node.get("hostUuid") == local_id and node.get("identityVerification") == "local"), None)
+    now = datetime.now(timezone.utc)
+    now_ms = int(now.timestamp() * 1000)
     names = {node["nodeUuid"]: node["name"] for node in members if node.get("nodeUuid")}
     names[local_id] = local_name
+    proxies = {engine: read(f"{engine}-proxy:get-status") for engine in engines}
+    routes = {}
+    for engine, proxy in proxies.items():
+        if not proxy.get("ready"):
+            routes[engine] = {}
+            continue
+        try:
+            routes[engine] = {node["id"]: set(node.get("models") or [])
+                              for node in read(f"{engine}-proxy:nodes/list")["nodes"]}
+        except (OSError, RuntimeError):
+            # An unavailable proxy roster cannot prove routing eligibility.
+            pass
+
+    def route_models(engine, node):
+        return routes[engine].get(node, set()) if engine in routes else None
+
     nodes = [{
         "name": local_name, "local": True, "online": True,
         "membership": "member" if identity.get("clusterId") else "unpaired",
-        "inventory": [],
+        "inventory": [], "hardware": hardware_info(local_info, now_ms),
     }]
     for member in members:
         if member.get("nodeUuid") == local_id:
@@ -100,7 +185,7 @@ def snapshot(rpc, engines):
                 pass
         inventory = []
         for engine, label in ENGINE_NAMES.items():
-            models = model_inventory(peer, engine)
+            models = model_inventory(peer, engine, route_models(engine, member.get("nodeUuid")))
             state = peer_engines.get(engine, {})
             if state or models is not None:
                 inventory.append({
@@ -110,6 +195,7 @@ def snapshot(rpc, engines):
         nodes.append({
             "name": member["name"], "local": False, "online": bool(peer),
             "membership": member["state"], "inventory": inventory,
+            "hardware": hardware_info(peer.get("info"), now_ms),
         })
 
     installed = {status["engine"]: status for status in read("engine:get-installed")["engines"]}
@@ -117,7 +203,7 @@ def snapshot(rpc, engines):
     local_engines = []
     for engine in engines:
         status = installed.get(engine, {})
-        proxy = read(f"{engine}-proxy:get-status")
+        proxy = proxies[engine]
         local_engines.append({
             "name": ENGINE_NAMES[engine],
             "installed": status.get("installed"),
@@ -125,16 +211,23 @@ def snapshot(rpc, engines):
             "healthy": status.get("healthy"),
             "backendPort": status.get("port") or None,
             "proxyPort": proxy.get("port") if proxy.get("ready") else None,
-            "models": model_inventory(models, engine),
+            "models": model_inventory(models, engine, route_models(engine, local_id)),
         })
 
     workloads = read("workloads:get-initial")["workloads"]
+    alerts = None
+    try:
+        alerts = service_alerts(read("errors:get-initial"), names)
+    except (OSError, RuntimeError):
+        # The error registry is optional and must not block the other panels.
+        pass
     return {
         "name": local_name,
-        "updatedAt": datetime.now(timezone.utc).isoformat(),
+        "updatedAt": now.isoformat(),
         "nodes": nodes,
         "engines": local_engines,
-        **recent_jobs(workloads, names),
+        "alerts": alerts,
+        **job_history(workloads, names),
     }
 
 
@@ -144,9 +237,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         super().setup()
 
     def do_GET(self):
-        if self.path == "/api/status":
-            status, body = self.server.snapshot
-            self.respond(status, "application/json", body)
+        path, _, query = self.path.partition("?")
+        if path == "/api/status":
+            self.status_response(query)
         elif self.path in self.server.assets:
             content_type, body = self.server.assets[self.path]
             self.respond(200, content_type, body)
@@ -154,6 +247,29 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.respond(404, "text/plain", b"Not found\n")
 
     do_HEAD = do_GET
+
+    def status_response(self, query):
+        try:
+            params = parse_qs(query, keep_blank_values=True, strict_parsing=True, max_num_fields=3)
+            if params.keys() - {"q", "groups", "page"}:
+                self.respond(404, "text/plain", b"Not found\n")
+                return
+            if any(len(values) != 1 for values in params.values()):
+                raise ValueError("duplicate query field")
+            search = params.get("q", [""])[0]
+            page = int(params.get("page", ["1"])[0])
+            groups = set(filter(None, params["groups"][0].split(","))) if "groups" in params else None
+            if len(search) > 120 or page < 1 or (groups is not None and groups - JOB_STATUSES):
+                raise ValueError("invalid job query")
+        except ValueError:
+            self.respond(400, "application/json", b'{"error":"Invalid job filters"}')
+            return
+        snapshot = self.server.snapshot
+        if snapshot is None:
+            status, body = UNAVAILABLE
+        else:
+            status, body = 200, json.dumps(jobs_page(snapshot, search, groups, page)).encode()
+        self.respond(status, "application/json", body)
 
     def do_POST(self):
         self.respond(405, "text/plain", b"Read only\n")
@@ -192,15 +308,15 @@ def serve_dashboard(port, rpc, engines, host="0.0.0.0"):
             route: (media, (directory / filename).read_bytes())
             for route, (filename, media) in ASSETS.items()
         }
-        server.snapshot = UNAVAILABLE
+        server.snapshot = None
         stop = threading.Event()
 
         def refresh():
             while not stop.is_set():
                 try:
-                    server.snapshot = (200, json.dumps(snapshot(rpc, engines)).encode())
+                    server.snapshot = snapshot(rpc, engines)
                 except (OSError, RuntimeError, KeyError, TypeError, ValueError):
-                    server.snapshot = UNAVAILABLE
+                    server.snapshot = None
                 stop.wait(5)
 
         threading.Thread(target=refresh, daemon=True).start()

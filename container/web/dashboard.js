@@ -3,7 +3,8 @@ const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-di
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const staleAfter = 20000;
 const jobFilters = [...byId("job-filter-options").querySelectorAll("input")];
-let latestJobs = null;
+let jobPage = 1;
+let shownPage = 1;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -63,7 +64,50 @@ function nodeHeader(node) {
   const connection = status(node.online ? "Online" : "Offline", node.online ? "good" : "");
   connection.classList.add("node-connection");
   header.append(identity, connection);
+  if (node.hardware) header.append(hardwareDetails(node));
   return header;
+}
+
+function formatBytes(bytes) {
+  return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(bytes / (1024 ** 3))} GiB`;
+}
+
+function hardwareDetails(node) {
+  const { cpu, memory, gpus, observedAt, gpuSampleAt } = node.hardware;
+  const details = element("details", "", "hardware-details");
+  details.dataset.inventory = `hardware:${node.name}`;
+  const gpuLabel = gpus.length === 1 ? gpus[0].name : gpus.length ? `${gpus.length} GPUs` : "";
+  details.append(element("summary", gpuLabel ? `Hardware · ${gpuLabel}` : "Hardware"));
+  const specs = element("dl", "", "hardware-specs");
+  const metric = (name, value) => specs.append(element("dt", name), element("dd", value));
+  if (cpu.name || cpu.cores || cpu.usage != null) {
+    metric("CPU", [cpu.name, cpu.cores && `${cpu.cores} cores`, cpu.usage != null ? `${cpu.usage}% used` : null]
+      .filter(Boolean).join(" · "));
+  }
+  if (memory.total) {
+    metric("RAM", memory.used != null ? `${formatBytes(memory.used)} / ${formatBytes(memory.total)}` : formatBytes(memory.total));
+  }
+  for (const gpu of gpus) {
+    const vram = gpu.total ? `${gpu.used != null ? formatBytes(gpu.used) + " / " : ""}${formatBytes(gpu.total)} VRAM` : "";
+    const utilization = gpu.usage != null ? `${gpu.usage}% GPU utilization` : "GPU utilization unavailable";
+    metric(gpu.name || "GPU", [vram, utilization].filter(Boolean).join(" · "));
+  }
+  if (specs.children.length) {
+    details.append(specs);
+  } else {
+    details.append(element("p", "No hardware details reported."));
+  }
+  if (observedAt) {
+    const sample = element("p", "Hardware reported ");
+    sample.append(jobTime(observedAt));
+    details.append(sample);
+  }
+  if (gpuSampleAt && gpus.some((gpu) => gpu.used != null || gpu.usage != null)) {
+    const sample = element("p", "GPU sampled ");
+    sample.append(jobTime(gpuSampleAt));
+    details.append(sample);
+  }
+  return details;
 }
 
 function nodeCard(node) {
@@ -122,6 +166,32 @@ function jobTime(timestamp) {
   return label;
 }
 
+function duration(ms) {
+  if (ms == null) return "—";
+  if (ms < 1000) return `${ms} ms`;
+  if (ms < 60000) return `${(ms / 1000).toFixed(1)} s`;
+  return `${Math.floor(ms / 60000)}m ${Math.floor(ms / 1000) % 60}s`;
+}
+
+function alertRow(alert) {
+  const details = element("details", "", "alert-row");
+  details.dataset.inventory = JSON.stringify([alert.node, alert.engine, alert.operation, alert.time, alert.message]);
+  const summary = document.createElement("summary");
+  const context = [alert.node, alert.engine, alert.operation].filter(Boolean).join(" · ");
+  summary.append(status(alert.severity || "Alert", "warn"), element("strong", context || "PAIR service"));
+  const message = element("p", alert.message);
+  const timestamp = element("p", "");
+  if (alert.time) timestamp.append(jobTime(alert.time));
+  details.append(summary, message, timestamp);
+  return details;
+}
+
+function renderAlerts(alerts) {
+  byId("alerts").hidden = alerts?.length === 0;
+  byId("alert-count").textContent = alerts?.length || "";
+  renderInventoryPanel("alert-list", alerts || [], alertRow, "Service alerts unavailable.");
+}
+
 function jobCard(job) {
   const card = element("li", "", "job-card");
   const header = element("div", "", "job-header");
@@ -134,42 +204,46 @@ function jobCard(job) {
   }
   const meta = element("p", "", "job-meta");
   meta.append(element("span", job.engine || "—"), jobTime(job.time));
+  if (job.queueMs != null) meta.append(element("span", `Queue ${duration(job.queueMs)}`));
+  if (job.runMs != null) meta.append(element("span", `Run ${duration(job.runMs)}`));
   card.append(header, route, meta);
   return card;
 }
 
-function renderJobs() {
-  if (!latestJobs) return;
-  const chosen = new Set(jobFilters.filter((input) => input.checked).map((input) => input.value));
-  const all = chosen.size === jobFilters.length;
-  const { jobs, jobHistory, jobCounts, jobLimit, jobTotal } = latestJobs;
-  const visible = all ? jobs : jobHistory.filter((job) => chosen.has(job.group)).slice(0, jobLimit);
-  const matching = all ? jobTotal : [...chosen].reduce((total, group) => total + jobCounts[group], 0);
+function renderJobs({ jobs, jobCounts, jobLimit, jobMatching, jobPage: page, jobPages, jobTotal }) {
   for (const count of byId("job-filter-options").querySelectorAll("[data-job-count]")) {
     count.textContent = jobCounts[count.dataset.jobCount];
   }
-  byId("jobs-count").hidden = matching <= visible.length;
-  byId("jobs-count").textContent = `Showing ${visible.length} of ${matching}`;
+  jobPage = page;
+  shownPage = page;
+  const start = (page - 1) * jobLimit;
+  byId("jobs-count").hidden = jobMatching === 0;
+  byId("jobs-count").textContent = `Showing ${start + 1}–${start + jobs.length} of ${jobMatching}`;
+  byId("job-pages").hidden = jobPages <= 1;
+  byId("job-page-number").textContent = `Page ${page} of ${jobPages}`;
+  byId("newer-jobs").disabled = page <= 1;
+  byId("older-jobs").disabled = page >= jobPages;
 
-  byId("job-list").replaceChildren(...visible.map((job) => {
+  byId("job-list").replaceChildren(...jobs.map((job) => {
     const item = document.createElement("tr");
     for (const value of [job.model, job.engine, job.state, job.from, job.ranOn]) {
       item.append(element("td", value || "—"));
     }
+    item.append(element("td", duration(job.queueMs)), element("td", duration(job.runMs)));
     const timestamp = document.createElement("td");
     timestamp.append(jobTime(job.time));
     item.append(timestamp);
     return item;
   }));
-  byId("job-cards").replaceChildren(...visible.map(jobCard));
-  byId("job-table").hidden = visible.length === 0;
-  byId("job-cards").hidden = visible.length === 0;
-  byId("no-jobs").hidden = visible.length > 0;
-  byId("no-jobs").textContent = all ? "No inference jobs reported." : "No jobs match the selected statuses.";
+  byId("job-cards").replaceChildren(...jobs.map(jobCard));
+  byId("job-table").hidden = jobs.length === 0;
+  byId("job-cards").hidden = jobs.length === 0;
+  byId("no-jobs").hidden = jobs.length > 0;
+  byId("no-jobs").textContent = jobTotal ? "No jobs match these filters." : "No inference jobs reported.";
 }
 
 function render(snapshot) {
-  const { nodes, engines, activeJobs, updatedAt } = snapshot;
+  const { nodes, engines, alerts, activeJobs, updatedAt } = snapshot;
   const online = nodes.filter((node) => node.online).length;
   byId("node-count").textContent = `${nodes.length} ${nodes.length === 1 ? "node" : "nodes"}`;
   byId("online-count").textContent = `${online} online · ${nodes.length - online} offline`;
@@ -184,8 +258,9 @@ function render(snapshot) {
   renderInventoryPanel("node-list", peers, nodeCard, "No remote nodes paired.");
   renderInventoryPanel("local-node", local ? [local] : [], nodeHeader, "Local node details unavailable.");
   renderInventoryPanel("engine-list", engines, localEngine, "No local engines reported.");
-  latestJobs = snapshot;
-  renderJobs();
+  renderAlerts(alerts);
+  modelNodes = [...(local ? [{ ...local, inventory: engines }] : []), ...peers];
+  renderModels();
   byId("last-update").textContent = "Updated ";
   byId("last-update").append(jobTime(updatedAt));
 }
@@ -197,21 +272,44 @@ function connectionState(text, state) {
 }
 
 let refreshing = false;
+let queuedRefresh = false;
 let latestTimestamp = null;
 let lastChange = 0;
+let latestQuery = null;
+let searchDelay;
+
+function jobQuery() {
+  const params = new URLSearchParams();
+  const groups = jobFilters.filter((input) => input.checked).map((input) => input.value);
+  const search = byId("job-search").value.trim();
+  if (groups.length !== jobFilters.length) params.set("groups", groups.join(","));
+  if (search) params.set("q", search);
+  if (jobPage > 1) params.set("page", jobPage);
+  return params.toString();
+}
+
 async function refresh() {
-  if (refreshing) return;
+  if (refreshing) {
+    queuedRefresh = true;
+    return;
+  }
   refreshing = true;
+  const query = jobQuery();
   try {
-    const response = await fetch("/api/status", { signal: AbortSignal.timeout(4000) });
+    const response = await fetch(query ? `/api/status?${query}` : "/api/status", { signal: AbortSignal.timeout(4000) });
     if (!response.ok) throw new Error("PAIR status unavailable");
     const snapshot = await response.json();
+    if (query !== jobQuery()) return;
     const now = performance.now();
     if (snapshot.updatedAt !== latestTimestamp) {
       render(snapshot);
       latestTimestamp = snapshot.updatedAt;
       lastChange = now;
+      renderJobs(snapshot);
+    } else if (query !== latestQuery) {
+      renderJobs(snapshot);
     }
+    latestQuery = jobQuery();
     if (now - lastChange > staleAfter) {
       connectionState("PAIR updates delayed · showing last update", "error");
     } else {
@@ -221,10 +319,24 @@ async function refresh() {
     connectionState(latestTimestamp ? "PAIR unavailable · showing last update" : "PAIR status unavailable", "error");
   } finally {
     refreshing = false;
+    if (queuedRefresh) {
+      queuedRefresh = false;
+      refresh();
+    }
   }
 }
 
 byId("refresh").addEventListener("click", refresh);
-byId("job-filter-options").addEventListener("change", renderJobs);
+byId("job-filter-options").addEventListener("change", () => { jobPage = 1; refresh(); });
+byId("job-search").addEventListener("input", () => {
+  jobPage = 1;
+  clearTimeout(searchDelay);
+  searchDelay = setTimeout(refresh, 250);
+});
+byId("newer-jobs").addEventListener("click", () => { jobPage = shownPage - 1; refresh(); });
+byId("older-jobs").addEventListener("click", () => { jobPage = shownPage + 1; refresh(); });
+byId("model-search").addEventListener("input", renderModels);
+byId("model-engine").addEventListener("change", renderModels);
+byId("copy-model").addEventListener("click", copyModel);
 refresh();
 setInterval(refresh, 5000);

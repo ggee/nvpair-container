@@ -215,3 +215,9 @@ local only; no image was published and no host service was deployed.
 - Browser-tested sticky navigation at 320 px and 1130 px. The menu remained
   visible over the jobs list, section jumps cleared the header, and the Top
   link returned to the start even when clicked again after scrolling.
+- Tested the expanded dashboard with a real broker and a disposable Ollama
+  fixture. Confirmed local hardware data, proxy model eligibility, measured
+  queue and run times, and search over completed jobs. Browser fixtures at
+  390 px and 1130 px verified hardware and GPU display, service alerts, model
+  availability, job filters, and loading older pages. GPU metrics in that
+  browser test were sample data.

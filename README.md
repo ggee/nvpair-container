@@ -247,12 +247,18 @@ dashboard** in Unraid. Open `http://HOST:8765/` using the container host's LAN
 address. If the port is already in use, set `PAIR_DASHBOARD_PORT` to a free
 TCP port and use that in the address.
 
-The page shows pairing and online state, engine health, model inventories,
-local backend and proxy ports, and the latest 20 jobs with their origin and
-serving node. **Filter jobs** shows the newest 20 jobs matching the selected
-statuses from the broker's retained history. The page refreshes every few
-seconds. The web listener uses unauthenticated HTTP on IPv4. Restrict the port to
-your trusted LAN in the host firewall and leave internet port forwarding off.
+The page shows pairing and online state, engine health, local ports, and service
+alerts when PAIR reports them. Expand a node's **Hardware** row to see the
+reported GPUs, VRAM, utilization, CPU, and RAM. **Model availability** groups
+exact model IDs by engine and shows which nodes the local proxy can consider,
+where the model is loaded or cached, and where inventory is unavailable.
+
+**Recent jobs** shows the origin, serving node, and queue and run times when
+PAIR supplies the timestamps. Search by model or node, filter by status, and
+use **Older jobs** to browse the broker's retained history 20 jobs at a time.
+The dashboard refreshes every few seconds. The web listener uses unauthenticated
+HTTP on IPv4. Restrict its port to the trusted LAN and leave internet port
+forwarding off.
 
 ## Development and verification
 
