@@ -10,38 +10,22 @@
   <Project>https://github.com/ggee/nvpair-container</Project>
   <TemplateURL>https://raw.githubusercontent.com/ggee/nvpair-container/main/unraid/nvpair.xml</TemplateURL>
   <Overview>Unofficial headless container for NVIDIA Personal AI Router (PAIR), Linux/amd64.
-Connect this node to your PAIR cluster and route inference between paired computers. Manage it from an existing PAIR desktop client. The default setup uses a separately installed Ollama backend.
 
-REQUIREMENTS:
-Use Host networking. The default configuration requires a healthy Ollama backend reachable at 127.0.0.1:11434 on this Unraid server. An Ollama container can publish its port to host loopback. The Ollama proxy normally listens on 11435. Port variables check expected ports; they do not reconfigure the upstream listeners. Avoid another PAIR instance on the same host.
+Variables
+- PAIR_REQUIRE_OLLAMA (true) requires a healthy local Ollama. For llama.cpp only, set this to false and PAIR_EXPECT_PROXY_PORT to 0.
+- PAIR_OLLAMA_PORT (11434) checks the expected local Ollama backend port.
+- PAIR_EXPECT_PROXY_PORT (11435) checks the Ollama proxy port. Use 0 to accept any ready port.
+- PAIR_ENABLE_LLAMACPP (false) enables the llama.cpp proxy and local management commands.
+- PAIR_EXPECT_LLAMACPP_PROXY_PORT (8080) checks the llama.cpp proxy port. Use 0 to accept any ready port, including a fallback when 8080 is busy.
+- NVPAIR_LOG_LEVEL (info) controls PAIR logging. Choose debug, info, warn, or error.
+- NVIDIA_VISIBLE_DEVICES (void) selects NVIDIA GPUs. Use all or a GPU UUID with the runtime options in the guide.
+- NVIDIA_DRIVER_CAPABILITIES (utility) controls NVIDIA driver access. Use compute,utility for llama.cpp CUDA inference.
 
-NODE NAME:
-The name shown in PAIR defaults to PAIR-UNRAID. In Advanced View, change --hostname=PAIR-UNRAID in Extra Parameters (for example, --hostname=Tower-AI), then Apply. Use a unique hostname with letters, numbers, and hyphens. Changing the Unraid container Name alone does not rename the PAIR node.
+- Keep /state private and preserve it across updates to retain pairing. Use /storage for persistent engine and llama.cpp model files.
+- Use Host networking with one PAIR instance per host. Restrict proxy TCP 11435 and 8080 when enabled, TCP 14318-14323, and UDP 5353 to loopback and the trusted LAN on IPv4 and IPv6. Use actual proxy ports when they differ from these defaults.
 
-NVIDIA GPU TELEMETRY (optional):
-Requires a working Unraid NVIDIA driver and container GPU support.
-For all NVIDIA GPUs, append --gpus=all to Extra Parameters, set NVIDIA GPU selection to all, and leave NVIDIA capabilities as utility.
-For one NVIDIA GPU, append --runtime=nvidia instead, set NVIDIA GPU selection to its GPU-... UUID, and keep utility. Obtain UUIDs with: nvidia-smi --query-gpu=name,uuid --format=csv,noheader
-Keep the existing Extra Parameters flags. Leave GPU selection as void if monitoring is not needed. Apply recreates the container so PAIR can detect GPU access at startup.
-These settings enable monitoring; configure Ollama GPU inference separately. AMD GPU utilization telemetry is not supported by this wrapper.
-
-STATE AND PAIRING:
-The appdata directory is automatically secured at startup, then PAIR runs as UID/GID 10002:10002. Keep the same state path when renaming or updating; it contains private identity keys and preserves pairing. Never share state between nodes or publish it.
-Map the nvpair share (/mnt/user/nvpair) to /storage. Startup creates engines and models/llamacpp inside it, sets their ownership to 10002:10002 and mode to 0700, and links the upstream paths to them. The share root permissions are preserved. Use dedicated storage for this node. Existing nonempty directories require manual migration. Remove the old nested engine/model mounts when switching to /storage.
-Send an invitation from your PAIR desktop client. In Unraid's Docker tab, click the running nvpair container's icon and select Console. Inside that Console, run:
-python3 /app/admin.py accept
-Enter the PIN shown by the inviting client. Check status with:
-python3 /app/admin.py status
-The Console opens as root for administration; the running PAIR services use UID/GID 10002:10002. These commands talk to the existing service.
-
-OPTIONAL MANAGED LLAMA.CPP:
-Set Enable managed llama.cpp to true. In the Console, run python3 /app/admin.py llamacpp install to install and start the router, then use llamacpp pull with a Hugging Face GGUF repository and quantization. For CUDA inference, set NVIDIA capabilities to compute,utility with a compatible GPU and host driver. Use Require local Ollama=false and PAIR proxy port=0 if this node has no local Ollama. Check ports 8080 (proxy) and 8081 (loopback router) for conflicts. Stop llama.cpp before disabling it in the container settings.
-
-NETWORK ACCESS:
-Restrict TCP 11435, 14318-14323, TCP 8080 when llama.cpp is enabled, and UDP 5353 to loopback and your trusted LAN, for both IPv4 and IPv6. Use the actual proxy ports if changed. Do not expose these services to the Internet. No WebUI is included.
-
-Docs: https://github.com/ggee/nvpair-container
-Upstream: https://github.com/NVIDIA/Personal-AI-Router</Overview>
+See the Unraid guide for installation, pairing, GPU setup, and upgrades.
+https://github.com/ggee/nvpair-container/blob/main/unraid/README.md</Overview>
   <Category>Tools:</Category>
   <WebUI/>
   <ExtraParams>--hostname=PAIR-UNRAID --read-only --cap-drop=ALL --cap-add=CHOWN --cap-add=FOWNER --cap-add=DAC_OVERRIDE --cap-add=SETUID --cap-add=SETGID --security-opt=no-new-privileges:true --tmpfs=/tmp --stop-timeout=60 --restart=unless-stopped</ExtraParams>
