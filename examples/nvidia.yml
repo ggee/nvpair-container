@@ -3,4 +3,4 @@ services:
     runtime: nvidia
     environment:
       NVIDIA_VISIBLE_DEVICES: ${NVIDIA_VISIBLE_DEVICES:?Set the GPU UUID in .env}
-      NVIDIA_DRIVER_CAPABILITIES: utility
+      NVIDIA_DRIVER_CAPABILITIES: ${NVIDIA_DRIVER_CAPABILITIES:-utility}

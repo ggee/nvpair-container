@@ -1,6 +1,6 @@
 services:
   nvpair:
-    image: greggee/nvpair-container:1.0.0
+    image: ghcr.io/ggee/nvpair-container:1.2.0-1
     build:
       context: .
     platform: linux/amd64
@@ -17,6 +17,8 @@ services:
       PAIR_REQUIRE_OLLAMA: ${PAIR_REQUIRE_OLLAMA:-true}
       PAIR_OLLAMA_PORT: ${PAIR_OLLAMA_PORT:-11434}
       PAIR_EXPECT_PROXY_PORT: ${PAIR_EXPECT_PROXY_PORT:-11435}
+      PAIR_ENABLE_LLAMACPP: ${PAIR_ENABLE_LLAMACPP:-false}
+      PAIR_EXPECT_LLAMACPP_PROXY_PORT: ${PAIR_EXPECT_LLAMACPP_PROXY_PORT:-8080}
     volumes:
       - ${PAIR_STATE_DIR:-./state}:/state
     stop_grace_period: 60s

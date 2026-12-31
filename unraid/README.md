@@ -1,10 +1,12 @@
 # Unraid deployment
 
-The template uses `greggee/nvpair-container:1.0.0` from Docker Hub. Start with
-a fresh node identity and a unique hostname such as `PAIR-UNRAID`.
+The template uses `ghcr.io/ggee/nvpair-container:1.2.0-1`. Use the
+[template XML from this checkout](nvpair.xml) so its image tag and settings
+match this release. For a new installation, start with a fresh node identity
+and a unique hostname such as `PAIR-UNRAID`.
 
 The template uses NVIDIA's official 256 x 256 PAIR application icon from the
-pinned `v1.0.0` release. This remains an unofficial container wrapper. The original
+pinned `v1.2.0` release. This remains an unofficial container wrapper. The original
 generated [alternative icon](../assets/nvpair-icon.png) and its
 [generation prompt](../assets/nvpair-icon-prompt.txt) are preserved. To use the
 alternative, set **Icon URL** in Advanced View to:
@@ -20,23 +22,42 @@ hostname with letters, numbers, and hyphens. Unraid's container **Name** field i
 separate and does not change the PAIR display name. Keep the same state mapping;
 renaming does not require deleting state or creating a new pairing identity.
 
-1. Install/configure Ollama separately. Expose its API on host loopback
-   `127.0.0.1:11434`. Configure its NVIDIA compute access separately if needed.
-2. Install the XML as a local user template, for example
-   `/boot/config/plugins/dockerMan/templates-user/my-nvpair.xml`, then select
-   it through **Docker → Add Container**.
+1. For the default Ollama setup, install Ollama separately and bind its API to
+   host loopback `127.0.0.1:11434`. Configure its NVIDIA compute access separately
+   if needed. For a llama.cpp-only setup, set **Require local Ollama** to `false`
+   and **PAIR proxy port** to `0` before applying the template.
+2. Copy `unraid/nvpair.xml` to the server as a local user template. From the
+   checkout, run the following with `UNRAID_HOST` replaced by your server name
+   or address. Then open **Docker → Add Container** and select the `nvpair`
+   user template.
+
+   ```bash
+   scp unraid/nvpair.xml root@UNRAID_HOST:/boot/config/plugins/dockerMan/templates-user/my-nvpair-1.2.0-1.xml
+   ```
 3. Select your appdata location, default `/mnt/user/appdata/nvpair`. Docker creates
    a missing directory. Startup automatically assigns the directory to
    `10002:10002` with mode `0700` before starting PAIR as that user. No manual
    `mkdir`, `chown`, or `chmod` is needed on a local filesystem supporting these
    operations. Existing identity files are preserved; ownership is not changed
    recursively. Never use a shared appdata directory or another node's state.
-4. For an existing installation, pull the rebuilt `1.0.0` image and replace the old
-   **Extra Parameters** with the value in the updated XML. Remove the old
-   `--user=10002:10002` flag; preserve `--cap-drop=ALL` and add `CHOWN`, `FOWNER`,
-   `DAC_OVERRIDE`, `SETUID`, and `SETGID` with `--cap-add` as in the template.
-   These permit initialization and are dropped from the running PAIR process.
-   Importing a new template does not update an existing container's settings.
+   Create a dedicated `nvpair` share and map **Engine and model storage**
+   from `/mnt/user/nvpair` to `/storage`. Startup creates `engines/` and
+   `models/llamacpp/`, sets their ownership and permissions, and links the PAIR
+   paths to them. The share root's permissions are preserved. The default
+   backend is Ollama. If upgrading
+   from the two-mount layout, remove the old engine/model mappings. See
+   [storage and migration](../README.md#engine-and-model-storage) for existing
+   files; nonempty directories in appdata require manual migration.
+4. For an existing installation, open its **Edit** page and set **Repository**
+   to `ghcr.io/ggee/nvpair-container:1.2.0-1`. Keep its `/state` and
+   `/storage` mappings so pairing and models persist. If the existing
+   **Extra Parameters** still include `--user=10002:10002`, remove that flag
+   and add the five initialization capabilities from the XML. Preserve the
+   hostname, required security flags, and GPU arguments. For llama.cpp, add
+   variable `PAIR_ENABLE_LLAMACPP` set to `true` if the existing form lacks
+   **Enable managed llama.cpp**. Click **Apply** on the existing container.
+   Copying the XML creates a template for new installs. Existing containers
+   use their saved settings.
 5. Verify host port availability and enforce the trusted-LAN IPv4/IPv6 boundary
    described in the main README before starting. The Ubuntu systemd/firewall
    units are not part of this image. Enable Unraid autostart after validation.
@@ -49,14 +70,45 @@ renaming does not require deleting state or creating a new pairing identity.
    extra flags. Leave selection at `void` to disable GPU exposure. Apply recreates
    the container so PAIR can detect the GPU at startup. Configure Ollama's compute
    access separately; AMD GPU utilization telemetry is not supported here.
-7. Start, check health, accept the invitation as described in the main README,
-   and verify a streamed inference request originating from another node.
+7. Start the container and check its health. Send an invitation from your PAIR
+   desktop client. In Unraid's **Docker** tab, click the running **nvpair**
+   container's icon and select **Console**. Inside that Console, run:
 
-Verify telemetry in the running container with the `nvidia-smi` query in the main
-README, then inspect the node in Windows PAIR during a short Ollama generation.
+   ```bash
+   python3 /app/admin.py accept
+   ```
+
+   Enter the PIN displayed by the inviting PAIR client. To check status in the
+   same Console, run:
+
+   ```bash
+   python3 /app/admin.py status
+   ```
+
+   The Console opens as root for administration; the running PAIR services use
+   UID/GID `10002:10002`. These helpers communicate with the existing service.
+   Verify a streamed inference request originating from another node.
+
+For optional PAIR-managed llama.cpp, set **Enable managed llama.cpp** to `true`.
+If this node has no local Ollama, set **Require local Ollama** to `false` and
+**PAIR proxy port** to `0`. For CUDA inference with the selected GPU, change
+**NVIDIA capabilities** to `compute,utility`. Apply, then install the router and
+pull a model from the container Console using the
+[managed llama.cpp commands](../README.md#optional-pair-managed-llamacpp).
+Allow proxy TCP `8080` only on loopback and the trusted LAN. The managed router
+uses loopback TCP `8081` by default.
+
+For telemetry, run this in the container Console, then inspect the node in
+Windows PAIR during a short Ollama generation:
+
+```bash
+nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total --format=csv
+```
+
 Keep read-only rootfs, non-root PAIR workers, the template capabilities and
 no-new-privileges unless a specific, diagnosed host compatibility issue requires
 a change.
 
 [Unraid container settings reference](https://docs.unraid.net/go/docker-management/).
-This template has XML checks but has not been installed on Unraid yet.
+See [Unraid validation results](../VALIDATION.md#managed-llamacpp-on-unraid-741)
+for the existing-container upgrade, remote inference, and CUDA checks.

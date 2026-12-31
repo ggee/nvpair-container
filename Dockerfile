@@ -1,11 +1,17 @@
 FROM python:3.12-slim@sha256:4840d514c583a4d3d8cad3940e68dee6f0f6f3635c12fcd0a3d74c21a5b93a54 AS download
 ARG TARGETARCH
-ARG PAIR_VERSION=1.0.0
-ARG PAIR_SHA256=94a7d86805c9297fd0dd07b288176955273e8c98ab65fa8848f520e8081f2c54
+ARG PAIR_VERSION=1.2.0
+ARG PAIR_SHA256=400df1657e4618315019002fd67200b854b645fea1cdef97ce2a2a4e6121562b
 COPY container/fetch.py /fetch.py
 RUN test "$TARGETARCH" = amd64 && python3 /fetch.py "$PAIR_VERSION" "$PAIR_SHA256" /bundle
 
 FROM python:3.12-slim@sha256:4840d514c583a4d3d8cad3940e68dee6f0f6f3635c12fcd0a3d74c21a5b93a54
+# PAIR downloads llama.cpp and its CUDA runtime on demand. Its CPU backend uses OpenMP.
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+ARG NVPAIR_VERSION=1.2.0-1
+LABEL org.opencontainers.image.version="${NVPAIR_VERSION}" \
+      org.opencontainers.image.source="https://github.com/ggee/nvpair-container"
 WORKDIR /app
 COPY --from=download /bundle/ /app/
 COPY container/supervisor.py container/admin.py container/entrypoint.py /app/

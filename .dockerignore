@@ -1,7 +1,7 @@
-.git
-.env
-state
-tests
-**/__pycache__
-*.tar
-*.zip
+*
+!Dockerfile
+!LICENSE
+!container/
+!container/*.py
+!third-party/
+!third-party/**
