@@ -25,7 +25,10 @@
         <h1>PAIR dashboard</h1>
         <p id="host"></p>
       </div>
-      <p id="connection" role="status">Connecting to PAIR…</p>
+      <div class="dashboard-status">
+        <p id="connection" role="status">Connecting to PAIR…</p>
+        <p id="last-update"></p>
+      </div>
     </div>
     <div class="summary" aria-label="Cluster summary">
       <div><span>Nodes online</span><strong id="online-count">—</strong></div>
@@ -51,6 +54,7 @@
           <tbody id="job-list"></tbody>
         </table>
       </div>
+      <ul id="job-cards" class="job-cards" hidden></ul>
     </section>
   </main>
 </body>

@@ -199,3 +199,8 @@ local only; no image was published and no host service was deployed.
 - Browser-tested the revised Nodes panel at 390 px and 1130 px with Tower's
   status as a fixture. Confirmed model counts and loaded labels, no page
   overflow, and that open inventories and keyboard focus survive an update.
+- Browser-tested Recent jobs at 320 px and 1130 px. Confirmed the request
+  origin and serving node fit without horizontal scrolling, older jobs show
+  the date, and a routine refresh leaves the live status region alone.
+  Simulated delayed, failed, and recovered refreshes and confirmed status
+  changes while the last successful snapshot remained visible.

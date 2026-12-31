@@ -1,5 +1,7 @@
 const byId = (id) => document.getElementById(id);
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" });
+const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const staleAfter = 20000;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -104,6 +106,49 @@ function renderInventoryPanel(id, entries, renderEntry) {
   }
 }
 
+function jobTime(timestamp) {
+  if (!timestamp) return document.createTextNode("—");
+  const date = new Date(timestamp);
+  const today = date.toDateString() === new Date().toDateString();
+  const label = element("time", (today ? time : dateTime).format(date));
+  label.dateTime = date.toISOString();
+  return label;
+}
+
+function jobCard(job) {
+  const card = element("li", "", "job-card");
+  const header = element("div", "", "job-header");
+  header.append(element("h3", job.model || "Unknown model"), status(job.state || "Unknown", ""));
+  const route = element("dl", "", "job-route");
+  for (const [label, value] of [["Requested from", job.from], ["Ran on", job.ranOn]]) {
+    const pair = document.createElement("div");
+    pair.append(element("dt", label), element("dd", value || "—"));
+    route.append(pair);
+  }
+  const meta = element("p", "", "job-meta");
+  meta.append(element("span", job.engine || "—"), jobTime(job.time));
+  card.append(header, route, meta);
+  return card;
+}
+
+function renderJobs(jobs) {
+  byId("job-list").replaceChildren(...jobs.map((job) => {
+    const item = document.createElement("tr");
+    for (const value of [job.model, job.engine, job.state, job.from, job.ranOn]) {
+      item.append(element("td", value || "—"));
+    }
+    const timestamp = document.createElement("td");
+    timestamp.append(jobTime(job.time));
+    item.append(timestamp);
+    return item;
+  }));
+  byId("job-cards").replaceChildren(...jobs.map(jobCard));
+  byId("job-table").hidden = jobs.length === 0;
+  byId("job-cards").hidden = jobs.length === 0;
+  byId("no-jobs").hidden = jobs.length > 0;
+  byId("no-jobs").textContent = "No inference jobs reported.";
+}
+
 function render({ name, nodes, engines, jobs, activeJobs, updatedAt }) {
   byId("host").textContent = name;
   byId("online-count").textContent = `${nodes.filter((node) => node.online).length} / ${nodes.length}`;
@@ -114,34 +159,40 @@ function render({ name, nodes, engines, jobs, activeJobs, updatedAt }) {
   );
   renderInventoryPanel("node-list", orderedNodes, nodeCard);
   renderInventoryPanel("engine-list", engines, localEngine);
-  byId("job-list").replaceChildren(...jobs.map((job) => {
-    const item = document.createElement("tr");
-    const jobTime = job.time ? time.format(new Date(job.time)) : "—";
-    for (const value of [job.model, job.engine, job.state, job.from, job.ranOn, jobTime]) {
-      item.append(element("td", value || "—"));
-    }
-    return item;
-  }));
-  byId("job-table").hidden = jobs.length === 0;
-  byId("no-jobs").hidden = jobs.length > 0;
-  byId("no-jobs").textContent = "No inference jobs reported.";
-  byId("connection").textContent = `Updated at ${time.format(new Date(updatedAt))}`;
-  delete byId("connection").dataset.state;
+  renderJobs(jobs);
+  byId("last-update").textContent = "Updated ";
+  byId("last-update").append(jobTime(updatedAt));
+}
+
+function connectionState(text, state) {
+  const label = byId("connection");
+  if (label.textContent !== text) label.textContent = text;
+  label.dataset.state = state;
 }
 
 let refreshing = false;
-let updated = false;
+let latestTimestamp = null;
+let lastChange = 0;
 async function refresh() {
   if (refreshing) return;
   refreshing = true;
   try {
     const response = await fetch("/api/status", { signal: AbortSignal.timeout(4000) });
     if (!response.ok) throw new Error("PAIR status unavailable");
-    render(await response.json());
-    updated = true;
+    const snapshot = await response.json();
+    const now = performance.now();
+    if (snapshot.updatedAt !== latestTimestamp) {
+      render(snapshot);
+      latestTimestamp = snapshot.updatedAt;
+      lastChange = now;
+    }
+    if (now - lastChange > staleAfter) {
+      connectionState("PAIR updates delayed · showing last update", "error");
+    } else {
+      connectionState("Connected", "good");
+    }
   } catch {
-    byId("connection").textContent = updated ? "PAIR unavailable · showing last update" : "Waiting for PAIR status…";
-    byId("connection").dataset.state = "error";
+    connectionState(latestTimestamp ? "PAIR unavailable · showing last update" : "PAIR status unavailable", "error");
   } finally {
     refreshing = false;
   }

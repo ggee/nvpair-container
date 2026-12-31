@@ -38,7 +38,8 @@ main { padding-block: 40px 64px; }
   gap: 14px; flex-wrap: wrap; margin-bottom: 24px;
 }
 h1 { margin: 0 0 6px; font-size: clamp(1.9rem, 5vw, 2.6rem); letter-spacing: -.04em; }
-#connection { font-size: .86rem; }
+.dashboard-status { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 12px; font-size: .86rem; }
+#connection[data-state="good"] { color: var(--accent); }
 #connection[data-state="error"] { color: var(--warn); }
 .summary, .grid { display: grid; gap: 16px; margin-bottom: 16px; }
 .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -98,6 +99,14 @@ td { border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 th:first-child, td:first-child { padding-left: 20px; }
 td:last-child { white-space: nowrap; }
 #no-jobs { padding: 16px 20px; }
+.job-cards { display: none; margin: 0; padding: 0; list-style: none; }
+.job-card { min-width: 0; padding: 13px 16px; }
+.job-card + .job-card { border-top: 1px solid var(--line); }
+.job-header, .job-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; }
+.job-header h3 { margin: 0; font-size: .9rem; overflow-wrap: anywhere; }
+.job-route { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 8px 0; }
+.job-route dt, .job-meta { color: var(--muted); font-size: .78rem; }
+.job-route dd { margin: 2px 0 0; font-size: .86rem; overflow-wrap: anywhere; }
 
 @media (max-width: 700px) {
   .bar-inner, main { width: calc(100% - 28px); }
@@ -105,6 +114,8 @@ td:last-child { white-space: nowrap; }
   .summary, .grid { gap: 10px; }
   .summary div { padding: 12px; }
   .grid { grid-template-columns: 1fr; }
+  .table-wrap { display: none; }
+  .job-cards:not([hidden]) { display: block; }
 }
 
 @media (max-width: 380px) {
