@@ -181,3 +181,16 @@ local only; no image was published and no host service was deployed.
   ready on TCP 1236.
 - GPU offload and inference after recreating the Unraid container with the
   downloaded model still need validation.
+
+## Read-only dashboard in `1.2.0-alpha4`
+
+- All 31 Python tests passed. Validated Compose configurations, Unraid XML,
+  and the version references. Built both registry tags locally.
+- Headless Edge rendered the dashboard from an isolated Docker Desktop
+  container using the real PAIR broker. With an Ollama test fixture behind
+  the real PAIR proxy, the status API reported engine health, the model, and
+  a completed job with both the request origin and serving node.
+- Paired two disposable PAIR containers and verified that the dashboard
+  reported the second node as online and paired. The dashboard port stayed
+  closed on the node where the dashboard was disabled.
+- Access from another machine on the Unraid LAN remains to be tested.

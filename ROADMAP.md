@@ -49,6 +49,8 @@ Revisit adoption of an externally managed LM Studio instance if users request it
 
 ## Headless operation and platforms
 
+- [x] **Add a read-only web dashboard.** Use the existing broker to show nodes,
+  engine and model status, and recent routing activity over the trusted LAN.
 - [ ] **Validate router-only inference.** With no local engine running,
   confirm a container can forward a request to a paired peer and stream the
   response through its proxy.

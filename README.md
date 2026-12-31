@@ -240,6 +240,19 @@ Inspect the actual proxy port, adjust LAN restrictions accordingly, pair, and
 test a model hosted on a peer. This mode has unit coverage but has **not** had
 an end-to-end container test. It does not solve upstream WSL/NAT discovery gaps.
 
+## Optional read-only dashboard
+
+Set `PAIR_ENABLE_DASHBOARD=true` in `.env` or turn on **Enable read-only
+dashboard** in Unraid. Open `http://HOST:8765/` using the container host's LAN
+address. If the port is already in use, set `PAIR_DASHBOARD_PORT` to a free
+TCP port and use that in the address.
+
+The page shows pairing and online state, engine health, model inventories,
+local backend and proxy ports, and recent jobs with their origin and serving
+node. It refreshes from the running PAIR broker every few seconds. The web
+listener uses unauthenticated HTTP on IPv4. Restrict the selected port to
+your trusted LAN in the host firewall and leave internet port forwarding off.
+
 ## Development and verification
 
 ```bash
@@ -252,8 +265,8 @@ PAIR_STORAGE_DIR=/mnt/user/nvpair docker compose -f compose.yml -f examples/engi
 
 `./build.sh` builds the Linux/amd64 image locally and uses [VERSION](VERSION)
 for both registry tags and the OCI version label. It produces
-`greggee/nvpair-container:1.2.0-2` and
-`ghcr.io/ggee/nvpair-container:1.2.0-2`. Compose and the Unraid template
+`greggee/nvpair-container:1.2.0-alpha4` and
+`ghcr.io/ggee/nvpair-container:1.2.0-alpha4`. Compose and the Unraid template
 use the GHCR tag.
 Builds use a digest-pinned Python base and verify the official archive SHA-256
 before extraction.

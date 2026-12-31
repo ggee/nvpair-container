@@ -118,6 +118,18 @@ def serve():
     os.umask(0o077)
     initialize()
     engines = proxy_engines()
+    if env_flag("PAIR_ENABLE_DASHBOARD", "false"):
+        from dashboard import serve_dashboard
+
+        port = int(os.environ.get("PAIR_DASHBOARD_PORT", "8765"))
+        if not 1 <= port <= 65535:
+            raise ValueError("invalid PAIR_DASHBOARD_PORT")
+        with serve_dashboard(port, checked_rpc, engines):
+            return run_broker(engines)
+    return run_broker(engines)
+
+
+def run_broker(engines):
     if "lmstudio" not in engines:
         return supervise(engines)
     # The vendor installer executes its bootstrap from TMPDIR, while Docker's /tmp is noexec.

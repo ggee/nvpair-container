@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PAIR dashboard</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script src="/dashboard.js" defer></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-inner">
+      <span class="brand"><span class="brand-mark" aria-hidden="true"></span> nvpair</span>
+      <nav aria-label="Dashboard">
+        <a href="#nodes">Nodes</a>
+        <a href="#engines">Engines</a>
+        <a href="#jobs">Jobs</a>
+      </nav>
+      <button id="refresh" type="button">Refresh</button>
+    </div>
+  </header>
+  <main>
+    <div class="heading">
+      <div>
+        <h1>PAIR dashboard</h1>
+        <p id="host"></p>
+      </div>
+      <p id="connection" role="status">Connecting to PAIR…</p>
+    </div>
+    <div class="summary" aria-label="Cluster summary">
+      <div><span>Nodes online</span><strong id="online-count">—</strong></div>
+      <div><span>Local proxies ready</span><strong id="proxy-count">—</strong></div>
+      <div><span>Active jobs</span><strong id="job-count">—</strong></div>
+    </div>
+    <div class="grid">
+      <section id="nodes" aria-labelledby="nodes-title">
+        <h2 id="nodes-title">Nodes</h2>
+        <div id="node-list" class="rows">Waiting for PAIR status…</div>
+      </section>
+      <section id="engines" aria-labelledby="engines-title">
+        <h2 id="engines-title">Local engines</h2>
+        <div id="engine-list" class="rows">Waiting for PAIR status…</div>
+      </section>
+    </div>
+    <section id="jobs" aria-labelledby="jobs-title">
+      <h2 id="jobs-title">Recent jobs</h2>
+      <p id="no-jobs">Waiting for PAIR status…</p>
+      <div id="job-table" class="table-wrap" hidden>
+        <table>
+          <thead><tr><th scope="col">Model</th><th scope="col">Engine</th><th scope="col">State</th><th scope="col">Requested from</th><th scope="col">Ran on</th><th scope="col">Time</th></tr></thead>
+          <tbody id="job-list"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # Unraid deployment
 
-The template uses `ghcr.io/ggee/nvpair-container:1.2.0-2`. Use the
+The test template uses `ghcr.io/ggee/nvpair-container:1.2.0-alpha4`. Use the
 [template XML from this checkout](nvpair.xml) so its image tag and settings
 match this release. For a new installation, start with a fresh node identity
 and a unique hostname such as `PAIR-UNRAID`.
@@ -33,7 +33,7 @@ renaming does not require deleting state or creating a new pairing identity.
    user template.
 
    ```bash
-   scp unraid/nvpair.xml root@UNRAID_HOST:/boot/config/plugins/dockerMan/templates-user/my-nvpair-1.2.0-2.xml
+   scp unraid/nvpair.xml root@UNRAID_HOST:/boot/config/plugins/dockerMan/templates-user/my-nvpair-1.2.0-alpha4.xml
    ```
 3. Select your appdata location, default `/mnt/user/appdata/nvpair`. Docker creates
    a missing directory. Startup automatically assigns the directory to
@@ -51,7 +51,7 @@ renaming does not require deleting state or creating a new pairing identity.
    [storage and migration](../README.md#engine-and-model-storage) for existing
    files; nonempty directories in appdata require manual migration.
 4. For an existing installation, open its **Edit** page and set **Repository**
-   to `ghcr.io/ggee/nvpair-container:1.2.0-2`. Keep its `/state` and
+   to `ghcr.io/ggee/nvpair-container:1.2.0-alpha4`. Keep its `/state` and
    `/storage` mappings so pairing and models persist. If the existing
    **Extra Parameters** still include `--user=10002:10002`, remove that flag
    and add the five initialization capabilities from the XML. Preserve the
@@ -113,6 +113,12 @@ appdata, see [storage and migration](../README.md#engine-and-model-storage).
 Follow the
 [managed LM Studio commands](../README.md#experimental-pair-managed-lm-studio)
 to install `llmster` and test inference.
+
+To open the read-only dashboard, set **Enable read-only dashboard** to `true`.
+For an existing container, add `PAIR_ENABLE_DASHBOARD=true` as a Variable.
+Open `http://UNRAID_HOST:8765/`. Set **Dashboard port**
+(`PAIR_DASHBOARD_PORT`) if TCP 8765 is already in use. Allow access to the
+selected port from the trusted LAN only.
 
 For telemetry, run this in the container Console, then inspect the node in
 Windows PAIR during a short Ollama generation:

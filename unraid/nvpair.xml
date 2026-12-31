@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>nvpair</Name>
-  <Repository>ghcr.io/ggee/nvpair-container:1.2.0-2</Repository>
+  <Repository>ghcr.io/ggee/nvpair-container:1.2.0-alpha4</Repository>
   <Registry>https://github.com/ggee/nvpair-container/pkgs/container/nvpair-container</Registry>
   <Icon>https://raw.githubusercontent.com/NVIDIA/Personal-AI-Router/v1.2.0/desktop/resources/app-icon/pair-256.png</Icon>
   <Network>host</Network>
@@ -19,13 +19,15 @@ Variables
 • PAIR_EXPECT_LLAMACPP_PROXY_PORT (8080) checks the llama.cpp proxy port. Use 0 to accept any ready port, including a fallback when 8080 is busy.
 • PAIR_ENABLE_LMSTUDIO (false) enables the LM Studio proxy and local management commands for llmster.
 • PAIR_EXPECT_LMSTUDIO_PROXY_PORT (1234) checks the LM Studio proxy port. Use 0 to accept any ready port.
+• PAIR_ENABLE_DASHBOARD (false) serves a read-only web dashboard on the trusted LAN.
+• PAIR_DASHBOARD_PORT (8765) sets the dashboard TCP port.
 • NVPAIR_LOG_LEVEL (info) controls PAIR logging. Choose debug, info, warn, or error.
 • NVIDIA_VISIBLE_DEVICES (void) selects NVIDIA GPUs. For all GPUs, set it to all and append --gpus=all to Extra Parameters. See the guide for selecting one GPU.
 • NVIDIA_DRIVER_CAPABILITIES (utility) controls NVIDIA driver access. Use compute,utility for CUDA inference inside the container.
 
 • In Advanced View, edit --hostname=PAIR-UNRAID in Extra Parameters to give this node a unique PAIR name.
 • Keep /state private to retain pairing. /storage holds llama.cpp and LM Studio model downloads.
-• Use Host networking with one PAIR instance per host. Restrict TCP 11435, 14318-14323, enabled proxy ports 8080 and 1234, and UDP 5353 to loopback and the trusted LAN on IPv4 and IPv6. Use actual proxy ports when they differ from these defaults.
+• Use Host networking with one PAIR instance per host. Restrict TCP 11435, 14318-14323, enabled ports 8080, 1234 and 8765, and UDP 5353 to loopback and the trusted LAN on IPv4 and IPv6. Use actual ports when they differ from these defaults.
 
 See the Unraid guide for installation, pairing, GPU setup, and upgrades.
 https://github.com/ggee/nvpair-container/blob/main/unraid/README.md</Overview>
@@ -41,6 +43,8 @@ https://github.com/ggee/nvpair-container/blob/main/unraid/README.md</Overview>
   <Config Name="llama.cpp proxy port" Target="PAIR_EXPECT_LLAMACPP_PROXY_PORT" Default="8080" Description="Expected llama.cpp proxy port. Set 0 to accept the port chosen by PAIR." Type="Variable" Display="advanced" Required="true" Mask="false">8080</Config>
   <Config Name="Enable managed LM Studio" Target="PAIR_ENABLE_LMSTUDIO" Default="false" Description="Enable the LM Studio proxy and management commands for headless llmster. Models download to /storage/models/lmstudio." Type="Variable" Display="advanced" Required="true" Mask="false">false</Config>
   <Config Name="LM Studio proxy port" Target="PAIR_EXPECT_LMSTUDIO_PROXY_PORT" Default="1234" Description="Expected LM Studio proxy port. Set 0 to accept the port chosen by PAIR." Type="Variable" Display="advanced" Required="true" Mask="false">1234</Config>
+  <Config Name="Enable read-only dashboard" Target="PAIR_ENABLE_DASHBOARD" Default="false" Description="Serve the read-only dashboard over HTTP for trusted LAN clients." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
+  <Config Name="Dashboard port" Target="PAIR_DASHBOARD_PORT" Default="8765" Description="TCP port for the read-only dashboard. Open http://UNRAID_HOST:8765/ with the selected port." Type="Variable" Display="advanced" Required="false" Mask="false">8765</Config>
   <Config Name="PAIR log level" Target="NVPAIR_LOG_LEVEL" Default="info" Description="Log level for PAIR services. Choose debug, info, warn, or error. Use warn to keep warnings and errors while hiding routine status messages." Type="Variable" Display="advanced" Required="false" Mask="false">info</Config>
   <Config Name="NVIDIA GPU selection" Target="NVIDIA_VISIBLE_DEVICES" Default="void" Description="Set all and append --gpus=all to Extra Parameters, or set a GPU UUID and append --runtime=nvidia. Leave void to disable GPU exposure." Type="Variable" Display="advanced" Required="false" Mask="false">void</Config>
   <Config Name="NVIDIA capabilities" Target="NVIDIA_DRIVER_CAPABILITIES" Default="utility" Description="Use utility for monitoring or compute,utility for CUDA inference inside the container. Configure Ollama GPU access separately." Type="Variable" Display="advanced" Required="false" Mask="false">utility</Config>
