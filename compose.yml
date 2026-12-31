@@ -1,6 +1,6 @@
 services:
   nvpair:
-    image: ghcr.io/ggee/nvpair-container:1.2.0-alpha2
+    image: ghcr.io/ggee/nvpair-container:1.2.0-1
     build:
       context: .
     platform: linux/amd64
