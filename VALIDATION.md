@@ -156,3 +156,14 @@ local only; no image was published and no host service was deployed.
   After recreation, the health check passed with both managed proxies enabled.
 - Remote install from a paired desktop client and GPU inference on Unraid
   still need validation.
+
+### Automatic LM Studio model storage
+
+- All 29 Python tests passed, and the Compose configurations and Unraid XML
+  validated. The tests cover startup creating the model directory, preserving
+  existing models, and rejecting conflicting nested mounts.
+- On an isolated Docker Desktop node with fresh state and storage volumes,
+  startup linked `/state/.lmstudio/models` to `/storage/models/lmstudio`.
+  PAIR installed `llmster` under `/state/.lmstudio` and downloaded
+  SmolLM2-135M-Instruct Q4_K_M to the storage volume. Streamed CPU inference
+  through PAIR passed before and after recreation with the same volumes.

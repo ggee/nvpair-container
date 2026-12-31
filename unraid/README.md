@@ -44,8 +44,9 @@ renaming does not require deleting state or creating a new pairing identity.
    recursively. Never use a shared appdata directory or another node's state.
    Create a dedicated `nvpair` share and map **Engine and model storage**
    from `/mnt/user/nvpair` to `/storage`. Startup creates `engines/` and
-   `models/llamacpp/`, sets their ownership and permissions, and links the PAIR
-   paths to them. The share root's permissions are preserved. The default
+   `models/llamacpp/`, and `models/lmstudio/` when LM Studio is enabled. It
+   sets their ownership and permissions and links the PAIR paths to them.
+   The share root's permissions are preserved. The default
    backend is Ollama. If upgrading
    from the two-mount layout, remove the old engine/model mappings. See
    [storage and migration](../README.md#engine-and-model-storage) for existing
@@ -102,8 +103,12 @@ uses loopback TCP `8081` by default.
 
 For the experimental LM Studio test, set **Enable managed LM Studio** to
 `true`. Allow proxy TCP `1234` on loopback and the trusted LAN, and leave
-TCP `1235` free for the loopback backend. The runtime and models are kept in
-appdata under `/state/.lmstudio`. Follow the
+TCP `1235` free for the loopback backend. The runtime stays in appdata under
+`/state/.lmstudio`. Startup creates `/mnt/user/nvpair/models/lmstudio` for
+downloads using the existing **Engine and model storage** mapping. If you
+previously added a separate LM Studio model mount or downloaded models to
+appdata, see [storage and migration](../README.md#engine-and-model-storage).
+Follow the
 [managed LM Studio commands](../README.md#experimental-pair-managed-lm-studio)
 to install `llmster` and test inference.
 

@@ -150,7 +150,9 @@ to `true` in Unraid. On a node without local Ollama, also set
 build the image locally with `./build.sh` before applying the settings.
 
 PAIR manages the headless `llmster` daemon. It downloads the vendor installer
-on demand and keeps the runtime and models under `/state/.lmstudio`. Its
+on demand and keeps the runtime under `/state/.lmstudio`. With `/storage`
+mounted, startup places model downloads in `/storage/models/lmstudio`.
+Without that mount, models are stored in `/state/.lmstudio/models`. The
 bootstrap uses a private temporary directory on `/state`, so the appdata mount
 needs room to download and extract the installer and must allow execution. Reserve
 TCP `1234` for the OpenAI-compatible proxy and loopback TCP `1235` for the
@@ -178,8 +180,9 @@ or Unraid template.
 ## Engine and model storage
 
 The Unraid template maps `/mnt/user/nvpair` to `/storage`. Startup creates
-`engines/` and `models/llamacpp/` inside that share, assigning only those
-subdirectories (including `models/`) to UID/GID `10002:10002` with mode `0700`.
+`engines/`, `models/llamacpp/`, and, when LM Studio is enabled,
+`models/lmstudio/` inside that share. Startup sets these subdirectories and
+`models/` to UID/GID `10002:10002` with mode `0700`.
 The share root's ownership and permissions are preserved. Existing contents are
 not recursively re-owned. Use dedicated storage for one node.
 
@@ -190,6 +193,7 @@ internal symlinks so upstream can keep its expected paths:
 | --- | --- | --- |
 | `/state/config/Nvidia Corporation/Personal AI Router/engine-bin` | `/storage/engines` | `/mnt/user/nvpair/engines` |
 | `/state/.llamacpp` | `/storage/models/llamacpp` | `/mnt/user/nvpair/models/llamacpp` |
+| `/state/.lmstudio/models` (LM Studio enabled) | `/storage/models/lmstudio` | `/mnt/user/nvpair/models/lmstudio` |
 
 For Compose, set `PAIR_STORAGE_DIR` in `.env` to a dedicated absolute path outside
 appdata, then use:
@@ -213,6 +217,11 @@ then move the old directories out of the way. Keep backups until verified. No
 automatic data migration is performed. Restore the `/storage` mapping if startup
 reports that a link requires it. Legacy nested mounts remain supported when
 `/storage` is absent, but must not be combined with the new layout.
+
+If you added a separate mount at `/state/.lmstudio/models` during alpha3
+testing, remove that mapping when using `/storage`. Models already in
+`/mnt/user/nvpair/models/lmstudio` stay in place. If models were downloaded to
+appdata, follow the migration steps above for `.lmstudio/models` only.
 
 Importing a template does not update an existing container's settings. This layout
 has automated and Docker checks but has not been validated on Unraid.
