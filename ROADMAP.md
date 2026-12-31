@@ -33,8 +33,11 @@ serves clients through its PAIR proxy.
   remain usable after recreating the Unraid container.
 - [x] **Add experimental PAIR-managed LM Studio in `1.2.0-alpha3`.** Add the
   headless `llmster` lifecycle, model commands, and its PAIR proxy.
-- [ ] **Validate managed LM Studio on Unraid.** Test remote installation from a
-  paired client, GPU inference, and persistence after recreating the container.
+- [x] **Validate managed LM Studio storage and routing on Unraid.** Verified
+  model placement on Tower's storage share and a chat response routed from
+  REDBARN to Tower.
+- [ ] **Validate LM Studio GPU offload and recreation on Unraid.** Confirm GPU
+  use during inference and rerun inference after recreating the container.
 - [ ] **Add PAIR-managed vLLM after LM Studio.** Verify runtime dependencies,
   GPU access, model loading and switching, and inference through its proxy.
 - [ ] **Validate PAIR-managed engine updates.** Test install, update, and

@@ -154,8 +154,6 @@ local only; no image was published and no host service was deployed.
   The executable and GGUF persisted in `/state/.lmstudio`. Start and stop
   worked through the CLI, and the health check accepted an intentional stop.
   After recreation, the health check passed with both managed proxies enabled.
-- Remote install from a paired desktop client and GPU inference on Unraid
-  still need validation.
 
 ### Automatic LM Studio model storage
 
@@ -167,3 +165,19 @@ local only; no image was published and no host service was deployed.
   PAIR installed `llmster` under `/state/.lmstudio` and downloaded
   SmolLM2-135M-Instruct Q4_K_M to the storage volume. Streamed CPU inference
   through PAIR passed before and after recreation with the same volumes.
+
+### Managed LM Studio on Unraid 7.4.1
+
+- Restarted the upgraded container on Tower with managed LM Studio enabled.
+  Startup created `/mnt/user/nvpair/models/lmstudio` with mode `0700` and
+  UID/GID `10002:10002`. The model path resolved to
+  `/storage/models/lmstudio` inside the container. Pairing persisted, and
+  Ollama and llama.cpp stayed healthy.
+- Enabled managed LM Studio from the paired REDBARN desktop and downloaded
+  SmolLM2-135M-Instruct Q8_0. Verified the GGUF on Tower's storage share.
+  REDBARN sent a chat request through its local PAIR endpoint at
+  `127.0.0.1:1234` and received a response. The Jobs view showed
+  **Requested from REDBARN** and **Ran on Tower**. Tower's LM Studio proxy was
+  ready on TCP 1236.
+- GPU offload and inference after recreating the Unraid container with the
+  downloaded model still need validation.
