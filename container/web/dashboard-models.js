@@ -1,5 +1,6 @@
-let modelNodes = [];
+let modelNodes = null;
 let selectedModel = null;
+let modelPage = 1;
 
 function nodeModels(node, engine) {
   return node.inventory.find((entry) => entry.name === engine)?.models;
@@ -61,25 +62,38 @@ function modelNodeRow(node, model) {
 }
 
 function renderModels() {
+  if (!modelNodes) return;
   const models = modelOptions();
   const engine = byId("model-engine");
-  const choices = [...new Set(models.map((item) => item.engine))].sort();
+  const value = engine.value;
+  const choices = [...new Set([...models.map((item) => item.engine), ...(value ? [value] : [])])].sort();
   const signature = JSON.stringify(choices);
   if (engine.dataset.choices !== signature) {
-    const value = engine.value;
     engine.replaceChildren(new Option("All engines", ""), ...choices.map((name) => new Option(name)));
-    engine.value = [...engine.options].some((option) => option.value === value) ? value : "";
+    engine.value = value;
     engine.dataset.choices = signature;
   }
   const query = byId("model-search").value.trim().toLowerCase();
   const filtered = models.filter((model) =>
     (!engine.value || engine.value === model.engine) && model.name.toLowerCase().includes(query)
   );
-  const model = filtered.find((item) => item.key === selectedModel) || filtered[0];
+  const pageSize = Number(byId("model-page-size").value);
+  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  modelPage = Math.min(modelPage, pages);
+  const start = (modelPage - 1) * pageSize;
+  const visible = filtered.slice(start, start + pageSize);
+  const range = byId("model-page-range");
+  const rangeText = `${start + 1}–${start + visible.length} of ${filtered.length} models`;
+  if (range.textContent !== rangeText) range.textContent = rangeText;
+  byId("model-pages").hidden = filtered.length === 0;
+  byId("previous-models").disabled = modelPage <= 1;
+  byId("next-models").disabled = modelPage >= pages;
+
+  const model = visible.find((item) => item.key === selectedModel) || visible[0];
   if (model?.key !== selectedModel) byId("copy-status").textContent = "";
   selectedModel = model?.key;
   const focused = document.activeElement?.dataset.model;
-  renderInventoryPanel("model-results", filtered, modelOption,
+  renderInventoryPanel("model-results", visible, modelOption,
     models.length ? "No models match these filters." : "No model inventory reported.");
   for (const button of byId("model-results").querySelectorAll("button")) {
     button.setAttribute("aria-pressed", String(button.dataset.model === selectedModel));
@@ -94,6 +108,32 @@ function renderModels() {
     ?.some((entry) => entry.name === model.name && entry.loaded)).length;
   byId("model-detail-count").textContent = `${model.nodes} eligible · ${loaded} reported loaded`;
   byId("model-nodes").replaceChildren(...modelNodes.map((node) => modelNodeRow(node, model)));
+}
+
+function initModelControls() {
+  const search = byId("model-search");
+  const engine = byId("model-engine");
+  const size = byId("model-page-size");
+  const saved = readDashboardSettings("models");
+  search.value = typeof saved.search === "string" ? saved.search : "";
+  if (typeof saved.engine === "string" && saved.engine) {
+    engine.add(new Option(saved.engine, saved.engine, false, true));
+  }
+  if ([...size.options].some((option) => option.value === saved.size)) size.value = saved.size;
+  modelPage = savedPage(saved.page);
+
+  function updatePage(page) {
+    modelPage = page;
+    renderModels();
+    saveDashboardSettings("models", { search: search.value, engine: engine.value, size: size.value, page: modelPage });
+  }
+
+  search.addEventListener("input", () => updatePage(1));
+  engine.addEventListener("change", () => updatePage(1));
+  size.addEventListener("change", () => updatePage(1));
+  byId("previous-models").addEventListener("click", () => updatePage(modelPage - 1));
+  byId("next-models").addEventListener("click", () => updatePage(modelPage + 1));
+  byId("copy-model").addEventListener("click", copyModel);
 }
 
 async function copyModel() {

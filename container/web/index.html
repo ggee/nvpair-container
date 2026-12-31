@@ -63,6 +63,13 @@
         <input id="model-search" type="search" placeholder="Filter models by name">
         <label class="sr-only" for="model-engine">Model engine</label>
         <select id="model-engine"><option value="">All engines</option></select>
+        <label class="sr-only" for="model-page-size">Models per page</label>
+        <select id="model-page-size">
+          <option value="10" selected>10 per page</option>
+          <option value="20">20 per page</option>
+          <option value="50">50 per page</option>
+          <option value="100">100 per page</option>
+        </select>
       </div>
       <div class="model-browser">
         <div id="model-results" class="model-results">Waiting for PAIR status…</div>
@@ -76,6 +83,11 @@
           <ul id="model-nodes"></ul>
         </div>
       </div>
+      <nav id="model-pages" class="pagination" aria-label="Model results pages" hidden>
+        <button id="previous-models" type="button" class="control">Previous</button>
+        <p id="model-page-range" role="status"></p>
+        <button id="next-models" type="button" class="control">Next</button>
+      </nav>
     </section>
     <section id="jobs" aria-labelledby="jobs-title">
       <div class="jobs-header">
@@ -105,7 +117,7 @@
         </table>
       </div>
       <ul id="job-cards" class="job-cards" hidden></ul>
-      <nav id="job-pages" class="job-pages" aria-label="Job history" hidden>
+      <nav id="job-pages" class="pagination" aria-label="Job history" hidden>
         <button id="newer-jobs" type="button" class="control">Newer jobs</button>
         <p id="job-page-number"></p>
         <button id="older-jobs" type="button" class="control">Older jobs</button>

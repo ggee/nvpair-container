@@ -6,6 +6,26 @@ const jobFilters = [...byId("job-filter-options").querySelectorAll("input")];
 let jobPage = 1;
 let shownPage = 1;
 
+function readDashboardSettings(section) {
+  try {
+    return JSON.parse(localStorage.getItem(`nvpair-dashboard-${section}`)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function saveDashboardSettings(section, settings) {
+  try {
+    localStorage.setItem(`nvpair-dashboard-${section}`, JSON.stringify(settings));
+  } catch {
+    // Browser storage may be disabled.
+  }
+}
+
+function savedPage(value) {
+  return Number.isSafeInteger(value) && value > 0 ? value : 1;
+}
+
 function element(tag, text, className) {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -278,9 +298,18 @@ let lastChange = 0;
 let latestQuery = null;
 let searchDelay;
 
+function selectedJobGroups() {
+  return jobFilters.filter((input) => input.checked).map((input) => input.value);
+}
+
+function updateJobPage(page) {
+  jobPage = page;
+  saveDashboardSettings("jobs", { groups: selectedJobGroups(), search: byId("job-search").value, page });
+}
+
 function jobQuery() {
   const params = new URLSearchParams();
-  const groups = jobFilters.filter((input) => input.checked).map((input) => input.value);
+  const groups = selectedJobGroups();
   const search = byId("job-search").value.trim();
   if (groups.length !== jobFilters.length) params.set("groups", groups.join(","));
   if (search) params.set("q", search);
@@ -326,17 +355,22 @@ async function refresh() {
   }
 }
 
+const savedJobs = readDashboardSettings("jobs");
+if (Array.isArray(savedJobs.groups)) {
+  for (const filter of jobFilters) filter.checked = savedJobs.groups.includes(filter.value);
+}
+if (typeof savedJobs.search === "string") byId("job-search").value = savedJobs.search.slice(0, 120);
+jobPage = savedPage(savedJobs.page);
+initModelControls();
+
 byId("refresh").addEventListener("click", refresh);
-byId("job-filter-options").addEventListener("change", () => { jobPage = 1; refresh(); });
+byId("job-filter-options").addEventListener("change", () => { updateJobPage(1); refresh(); });
 byId("job-search").addEventListener("input", () => {
-  jobPage = 1;
+  updateJobPage(1);
   clearTimeout(searchDelay);
   searchDelay = setTimeout(refresh, 250);
 });
-byId("newer-jobs").addEventListener("click", () => { jobPage = shownPage - 1; refresh(); });
-byId("older-jobs").addEventListener("click", () => { jobPage = shownPage + 1; refresh(); });
-byId("model-search").addEventListener("input", renderModels);
-byId("model-engine").addEventListener("change", renderModels);
-byId("copy-model").addEventListener("click", copyModel);
+byId("newer-jobs").addEventListener("click", () => { updateJobPage(shownPage - 1); refresh(); });
+byId("older-jobs").addEventListener("click", () => { updateJobPage(shownPage + 1); refresh(); });
 refresh();
 setInterval(refresh, 5000);

@@ -152,12 +152,12 @@ td { border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 th:first-child, td:first-child { padding-left: 20px; }
 td:last-child { white-space: nowrap; }
 #no-jobs { padding: 16px 20px; }
-.job-pages {
+.pagination {
   display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 6px 10px;
   border-top: 1px solid var(--line); padding: 10px 16px;
 }
-.job-pages[hidden] { display: none; }
-#job-page-number { font-size: .8rem; }
+.pagination[hidden] { display: none; }
+.pagination p { font-size: .8rem; }
 .jobs-header {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 12px 20px; border-bottom: 1px solid var(--line);
