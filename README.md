@@ -272,8 +272,8 @@ PAIR_STORAGE_DIR=/mnt/user/nvpair docker compose -f compose.yml -f examples/engi
 
 `./build.sh` builds the Linux/amd64 image locally and uses [VERSION](VERSION)
 for both registry tags and the OCI version label. It produces
-`greggee/nvpair-container:1.2.0-alpha4` and
-`ghcr.io/ggee/nvpair-container:1.2.0-alpha4`. Compose and the Unraid template
+`greggee/nvpair-container:1.2.0-3` and
+`ghcr.io/ggee/nvpair-container:1.2.0-3`. Compose and the Unraid template
 use the GHCR tag.
 Builds use a digest-pinned Python base and verify the official archive SHA-256
 before extraction.
