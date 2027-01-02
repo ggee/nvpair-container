@@ -1,6 +1,6 @@
 services:
   nvpair:
-    image: ghcr.io/ggee/nvpair-container:1.2.0-2
+    image: ghcr.io/ggee/nvpair-container:1.2.0-3
     build:
       context: .
     platform: linux/amd64
@@ -21,6 +21,8 @@ services:
       PAIR_EXPECT_LLAMACPP_PROXY_PORT: ${PAIR_EXPECT_LLAMACPP_PROXY_PORT:-8080}
       PAIR_ENABLE_LMSTUDIO: ${PAIR_ENABLE_LMSTUDIO:-false}
       PAIR_EXPECT_LMSTUDIO_PROXY_PORT: ${PAIR_EXPECT_LMSTUDIO_PROXY_PORT:-1234}
+      PAIR_ENABLE_DASHBOARD: ${PAIR_ENABLE_DASHBOARD:-false}
+      PAIR_DASHBOARD_PORT: ${PAIR_DASHBOARD_PORT:-8765}
     volumes:
       - ${PAIR_STATE_DIR:-./state}:/state
     stop_grace_period: 60s

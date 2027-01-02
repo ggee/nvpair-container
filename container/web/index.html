@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PAIR dashboard</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script src="/dashboard-models.js" defer></script>
+  <script src="/dashboard.js" defer></script>
+</head>
+<body id="top">
+  <header class="bar">
+    <div class="bar-inner">
+      <a class="brand" href="/" aria-label="nvpair dashboard home"><span class="brand-mark" aria-hidden="true"></span> nvpair</a>
+      <nav aria-label="Dashboard">
+        <a href="#nodes">Remote nodes</a>
+        <a href="#engines">Local node</a>
+        <a href="#models">Models</a>
+        <a href="#jobs">Jobs</a>
+      </nav>
+      <div class="bar-actions">
+        <a class="top-link" href="#top" aria-label="Back to top"><span aria-hidden="true">↑</span> Top</a>
+        <button id="refresh" type="button">Refresh</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <div class="heading">
+      <div>
+        <h1>PAIR dashboard</h1>
+        <p class="build-version"><!-- build version --></p>
+      </div>
+      <div class="dashboard-status">
+        <p id="connection" role="status">Connecting to PAIR…</p>
+        <p id="last-update"></p>
+      </div>
+    </div>
+    <div class="summary" aria-label="Cluster summary">
+      <div class="cluster-count">
+        <span>Cluster</span>
+        <strong id="node-count">—</strong>
+        <p id="online-count"></p>
+      </div>
+      <div><span>Local proxies ready</span><strong id="proxy-count">—</strong></div>
+      <div><span>Active jobs</span><strong id="job-count">—</strong></div>
+    </div>
+    <section id="alerts" aria-labelledby="alerts-title" hidden>
+      <h2 id="alerts-title" class="panel-title">Service alerts <span id="alert-count"></span></h2>
+      <div id="alert-list" class="rows"></div>
+    </section>
+    <div class="grid">
+      <section id="nodes" aria-labelledby="nodes-title">
+        <h2 id="nodes-title" class="panel-title">Remote nodes <span id="remote-count" hidden></span></h2>
+        <div id="node-list" class="node-list">Waiting for PAIR status…</div>
+      </section>
+      <section id="engines" aria-labelledby="engines-title">
+        <h2 id="engines-title">Local node</h2>
+        <div id="local-node"></div>
+        <div id="engine-list" class="rows">Waiting for PAIR status…</div>
+      </section>
+    </div>
+    <section id="models" aria-labelledby="models-title">
+      <h2 id="models-title">Model availability</h2>
+      <div class="search-tools">
+        <label class="sr-only" for="model-search">Filter models by name</label>
+        <input id="model-search" type="search" placeholder="Filter models by name">
+        <label class="sr-only" for="model-engine">Model engine</label>
+        <select id="model-engine"><option value="">All engines</option></select>
+        <label class="sr-only" for="model-page-size">Models per page</label>
+        <select id="model-page-size">
+          <option value="10" selected>10 per page</option>
+          <option value="20">20 per page</option>
+          <option value="50">50 per page</option>
+          <option value="100">100 per page</option>
+        </select>
+      </div>
+      <div class="model-browser">
+        <div id="model-results" class="model-results">Waiting for PAIR status…</div>
+        <div id="model-detail" class="model-detail" hidden>
+          <div class="model-detail-header">
+            <div><p id="model-detail-engine"></p><h3 id="model-detail-id" tabindex="-1"></h3></div>
+            <button class="control" id="copy-model" type="button">Copy model ID</button>
+          </div>
+          <p id="model-detail-count"></p>
+          <p class="sr-only" id="copy-status" role="status"></p>
+          <ul id="model-nodes"></ul>
+        </div>
+      </div>
+      <nav id="model-pages" class="pagination" aria-label="Model results pages" hidden>
+        <button id="previous-models" type="button" class="control">Previous</button>
+        <p id="model-page-range" role="status"></p>
+        <button id="next-models" type="button" class="control">Next</button>
+      </nav>
+    </section>
+    <section id="jobs" aria-labelledby="jobs-title">
+      <div class="jobs-header">
+        <div>
+          <h2 id="jobs-title">Recent jobs</h2>
+          <p id="jobs-count" hidden></p>
+        </div>
+        <details class="job-filter">
+          <summary>Filter jobs</summary>
+          <fieldset id="job-filter-options" aria-label="Job status">
+            <label><input type="checkbox" value="active" checked>Active <span data-job-count="active"></span></label>
+            <label><input type="checkbox" value="completed" checked>Completed <span data-job-count="completed"></span></label>
+            <label><input type="checkbox" value="failed" checked>Failed <span data-job-count="failed"></span></label>
+            <label><input type="checkbox" value="cancelled" checked>Cancelled <span data-job-count="cancelled"></span></label>
+          </fieldset>
+        </details>
+      </div>
+      <div class="search-tools">
+        <label class="sr-only" for="job-search">Search jobs by model or node</label>
+        <input id="job-search" type="search" maxlength="120" placeholder="Search jobs by model or node">
+      </div>
+      <p id="no-jobs">Waiting for PAIR status…</p>
+      <div id="job-table" class="table-wrap" hidden>
+        <table>
+          <thead><tr><th scope="col">Model</th><th scope="col">Engine</th><th scope="col">State</th><th scope="col">Requested from</th><th scope="col">Ran on</th><th scope="col">Queue</th><th scope="col">Run</th><th scope="col">Time</th></tr></thead>
+          <tbody id="job-list"></tbody>
+        </table>
+      </div>
+      <ul id="job-cards" class="job-cards" hidden></ul>
+      <nav id="job-pages" class="pagination" aria-label="Job history" hidden>
+        <button id="newer-jobs" type="button" class="control">Newer jobs</button>
+        <p id="job-page-number"></p>
+        <button id="older-jobs" type="button" class="control">Older jobs</button>
+      </nav>
+    </section>
+  </main>
+</body>
+</html>

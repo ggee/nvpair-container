@@ -181,3 +181,43 @@ local only; no image was published and no host service was deployed.
   ready on TCP 1236.
 - GPU offload and inference after recreating the Unraid container with the
   downloaded model still need validation.
+
+## Read-only dashboard in `1.2.0-alpha4`
+
+- All 31 Python tests passed. Validated Compose configurations, Unraid XML,
+  and the version references. Built both registry tags locally.
+- Headless Edge rendered the dashboard from an isolated Docker Desktop
+  container using the real PAIR broker. With an Ollama test fixture behind
+  the real PAIR proxy, the status API reported engine health, the model, and
+  a completed job with both the request origin and serving node.
+- Paired two disposable PAIR containers and verified that the dashboard
+  reported the second node as online and paired. The dashboard port stayed
+  closed on the node where the dashboard was disabled.
+- Accessed the dashboard from another machine on the Unraid LAN. Confirmed
+  the live page showed node membership, current engine status, and recent
+  routed jobs, with the broker snapshot updating about every five seconds.
+- Browser-tested the revised Nodes panel at 390 px and 1130 px with Tower's
+  status as a fixture. Confirmed model counts and loaded labels, no page
+  overflow, and that open inventories and keyboard focus survive an update.
+- Browser-tested Recent jobs at 320 px and 1130 px. Confirmed the request
+  origin and serving node fit without horizontal scrolling, older jobs show
+  the date, and a routine refresh leaves the live status region alone.
+  Simulated delayed, failed, and recovered refreshes and confirmed status
+  changes while the last successful snapshot remained visible.
+- Browser-tested the cluster summary at 320 px and 1130 px. Tower's snapshot
+  showed four nodes with three online, three remote cards, and Tower's
+  identity above its local engines. Also checked the standalone empty state
+  and keyboard focus when a local engine changed status.
+- Verified all four Recent jobs filters at 320 px and 1130 px, including
+  selecting several statuses and keeping selections across refreshes.
+  The 32-test suite includes a 330-job fixture that checks the 20-job limit
+  and verifies failures older than the newest 20 still appear under Failed.
+- Browser-tested sticky navigation at 320 px and 1130 px. The menu remained
+  visible over the jobs list, section jumps cleared the header, and the Top
+  link returned to the start even when clicked again after scrolling.
+- Tested the expanded dashboard with a real broker and a disposable Ollama
+  fixture. Confirmed local hardware data, proxy model eligibility, measured
+  queue and run times, and search over completed jobs. Browser fixtures at
+  390 px and 1130 px verified hardware and GPU display, service alerts, model
+  availability, job filters, and loading older pages. GPU metrics in that
+  browser test were sample data.

@@ -240,6 +240,26 @@ Inspect the actual proxy port, adjust LAN restrictions accordingly, pair, and
 test a model hosted on a peer. This mode has unit coverage but has **not** had
 an end-to-end container test. It does not solve upstream WSL/NAT discovery gaps.
 
+## Optional read-only dashboard
+
+Set `PAIR_ENABLE_DASHBOARD=true` in `.env` or turn on **Enable read-only
+dashboard** in Unraid. Open `http://HOST:8765/` using the container host's LAN
+address. If the port is already in use, set `PAIR_DASHBOARD_PORT` to a free
+TCP port and use that in the address.
+
+The page shows pairing and online state, engine health, local ports, and service
+alerts when PAIR reports them. Expand a node's **Hardware** row to see the
+reported GPUs, VRAM, utilization, CPU, and RAM. **Model availability** groups
+exact model IDs by engine and shows which nodes the local proxy can consider,
+where the model is loaded or cached, and where inventory is unavailable.
+
+**Recent jobs** shows the origin, serving node, and queue and run times when
+PAIR supplies the timestamps. Search by model or node, filter by status, and
+use **Older jobs** to browse the broker's retained history 20 jobs at a time.
+The dashboard refreshes every few seconds. The web listener uses unauthenticated
+HTTP on IPv4. Restrict its port to the trusted LAN and leave internet port
+forwarding off.
+
 ## Development and verification
 
 ```bash
@@ -252,8 +272,8 @@ PAIR_STORAGE_DIR=/mnt/user/nvpair docker compose -f compose.yml -f examples/engi
 
 `./build.sh` builds the Linux/amd64 image locally and uses [VERSION](VERSION)
 for both registry tags and the OCI version label. It produces
-`greggee/nvpair-container:1.2.0-2` and
-`ghcr.io/ggee/nvpair-container:1.2.0-2`. Compose and the Unraid template
+`greggee/nvpair-container:1.2.0-3` and
+`ghcr.io/ggee/nvpair-container:1.2.0-3`. Compose and the Unraid template
 use the GHCR tag.
 Builds use a digest-pinned Python base and verify the official archive SHA-256
 before extraction.
@@ -261,8 +281,11 @@ before extraction.
 To publish to GHCR, build the image, sign in to `ghcr.io` with your GitHub
 username and a classic personal access token with `write:packages`, then run
 `./publish.sh`. To publish the same build to Docker Hub, sign in to Docker Hub
-and run `./publish.sh dockerhub`. Each command pushes the tag in `VERSION`,
-then publishes the same image as `:latest` on the selected registry.
+and run `./publish.sh dockerhub`. Each command pushes the tag in `VERSION`.
+Regular releases also update `:latest`. Versions with an `-alpha`, `-beta`,
+or `-rc` suffix publish only their versioned tag by default. To override that
+behavior, append `--latest` to update `:latest` or `--no-latest` to push
+only the versioned tag.
 If Docker Desktop reports that Docker is unavailable in the current WSL distro,
 the script uses the Windows Docker CLI. Sign in to each registry from Windows
 when using that fallback.
